@@ -65,11 +65,7 @@ export function AuthProvider({ children }) {
 
   const register = useCallback(async (payload) => {
     const res = await api.post('/auth/register', payload);
-    const { token: newToken, user: newUser } = res.data;
-    await AsyncStorage.setItem(TOKEN_STORAGE_KEY, newToken);
-    setToken(newToken);
-    setUser(newUser);
-    return newUser;
+    return res.data;
   }, []);
 
   const refreshUser = useCallback(async () => {

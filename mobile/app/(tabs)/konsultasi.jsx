@@ -4,7 +4,6 @@ import {
   Text,
   FlatList,
   TouchableOpacity,
-  Image,
   RefreshControl,
   ActivityIndicator,
   Alert,
@@ -12,16 +11,20 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import api, { resolveImageUrl, getApiErrorMessage } from '../../src/services/api';
+import api, {
+  resolveKonsultasiImageUrl,
+  getApiErrorMessage,
+} from '../../src/services/api';
 import { useAuth } from '../../src/context/AuthContext';
 import { getInitials, timeAgo } from '../../src/utils/format';
 import { RoleBadge } from '../../src/components/RoleBadge';
 import { StatusBadge } from '../../src/components/StatusBadge';
 import { EmptyState } from '../../src/components/EmptyState';
+import { AuthenticatedImage } from '../../src/components/AuthenticatedImage';
 
 export default function KonsultasiFeedScreen() {
   const router = useRouter();
-  const { user, isAuthenticated } = useAuth();
+  const { user, token, isAuthenticated } = useAuth();
 
   const [posts, setPosts] = useState([]);
   const [statusFilter, setStatusFilter] = useState('semua');
@@ -30,6 +33,12 @@ export default function KonsultasiFeedScreen() {
 
   const fetchPosts = useCallback(
     async ({ silent = false, status = statusFilter } = {}) => {
+      if (!isAuthenticated) {
+        setPosts([]);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
       if (!silent) setLoading(true);
       try {
         const params = status !== 'semua' ? { status } : {};
@@ -44,20 +53,20 @@ export default function KonsultasiFeedScreen() {
         setRefreshing(false);
       }
     },
-    [statusFilter]
+    [isAuthenticated, statusFilter]
   );
 
   useFocusEffect(
     useCallback(() => {
-      fetchPosts({ silent: posts.length > 0 });
-    }, [statusFilter])
+      fetchPosts();
+    }, [fetchPosts])
   );
 
   const handleOpenComposer = () => {
     if (!isAuthenticated) {
       Alert.alert(
         'Login Diperlukan',
-        'Silakan masuk terlebih dahulu untuk membuat pertanyaan di forum konsultasi.',
+        'Silakan login untuk melihat atau membuat diskusi konsultasi.',
         [
           { text: 'Batal', style: 'cancel' },
           { text: 'Login', onPress: () => router.push('/login') },
@@ -69,7 +78,7 @@ export default function KonsultasiFeedScreen() {
   };
 
   const renderPostCard = ({ item }) => {
-    const imgUri = resolveImageUrl(item.foto_url);
+    const imgUri = resolveKonsultasiImageUrl(item.foto_url);
     const authorIsAdmin = item.role === 'admin';
 
     return (
@@ -118,10 +127,13 @@ export default function KonsultasiFeedScreen() {
 
         {/* Lampiran Foto */}
         {imgUri && (
-          <Image
-            source={{ uri: imgUri }}
-            className="w-full h-52 bg-slate-100"
-            resizeMode="cover"
+          <AuthenticatedImage
+            uri={imgUri}
+            token={token}
+            ownerId={item.user_id}
+            pathPrefix="/uploads/konsultasi/"
+            cacheNamespace="consultation"
+            className="h-52 w-full"
           />
         )}
 
@@ -151,7 +163,7 @@ export default function KonsultasiFeedScreen() {
         <View>
           <Text className="text-white text-xl font-extrabold">Forum Konsultasi</Text>
           <Text className="text-slate-400 text-xs mt-0.5">
-            Diskusi 2 arah bersama member & teknisi Admin
+            Diskusi pribadi bersama Admin
           </Text>
         </View>
         <TouchableOpacity
@@ -247,9 +259,13 @@ export default function KonsultasiFeedScreen() {
             ListEmptyComponent={
               <EmptyState
                 icon="chatbubbles-outline"
-                title="Belum Ada Diskusi"
-                description="Jadilah yang pertama bertanya seputar spesifikasi, rekomendasi, atau kendala laptop!"
-                actionLabel="Tulis Pertanyaan"
+                title={isAuthenticated ? 'Belum Ada Diskusi' : 'Login untuk Melihat Diskusi'}
+                description={
+                  isAuthenticated
+                    ? 'Ajukan pertanyaan untuk berdiskusi langsung dengan Admin.'
+                    : 'Diskusi konsultasi hanya dapat dilihat setelah login.'
+                }
+                actionLabel={isAuthenticated ? 'Tulis Pertanyaan' : 'Login'}
                 onAction={handleOpenComposer}
               />
             }

@@ -4,6 +4,7 @@ const {
   getPublicUploadPath,
   removeUploadedFiles,
 } = require('../config/upload');
+const { ensureCategoriesTable } = require('./categoryController');
 
 let productImagesTablePromise = null;
 
@@ -147,6 +148,7 @@ async function syncProductImages(connection, productId, fotoUrls) {
 async function getProducts(req, res, next) {
   try {
     await ensureProductImagesTable();
+    await ensureCategoriesTable();
 
     const search = String(req.query.search || '').trim();
     const kategori = String(req.query.kategori || '').trim();
@@ -186,10 +188,9 @@ async function getProducts(req, res, next) {
     const enrichedProducts = await attachPhotosToProducts(products);
 
     const [catRows] = await pool.query(
-      'SELECT DISTINCT kategori FROM products ORDER BY kategori ASC'
+      'SELECT nama FROM categories WHERE aktif=1 ORDER BY nama ASC'
     );
-
-    const categories = catRows.map((row) => row.kategori);
+    const categories = catRows.map((row) => row.nama);
 
     return res.json({
       success: true,

@@ -71,7 +71,7 @@ mysql -u root -p < schema.sql
 ```bash
 cd backend
 npm install
-# Sesuaikan DB_HOST, DB_USER, DB_PASSWORD, DB_NAME, JWT_SECRET di file .env
+# Salin .env.example ke .env dan isi konfigurasi database, JWT, serta SMTP email
 npm run seed    # Membuat akun demo, 8 produk contoh, & postingan konsultasi
 npm run dev     # Atau: npm start
 ```
@@ -81,6 +81,14 @@ Server akan berjalan di `http://0.0.0.0:5000` dan folder gambar statis tersedia 
 ### Akun Demo (dari `npm run seed`)
 - **Admin:** `admin@skomlaptop.id` / `admin123`
 - **Member:** `budi@skomlaptop.id` / `member123`
+
+### Verifikasi Akun Member
+
+Registrasi member baru membuat akun nonaktif. Sistem mengirim kode verifikasi 6 digit ke email; kode berlaku 15 menit dan akun aktif setelah kode dimasukkan dengan benar. WhatsApp hanya disimpan sebagai informasi kontak dan tidak dipakai untuk verifikasi. Isi konfigurasi SMTP di `backend/.env`, ganti seluruh nilai contoh, dan gunakan alamat pengirim yang diizinkan SMTP. Setelah mengubah `.env`, restart backend. Kredensial layanan hanya disimpan di `.env`, bukan di source control.
+
+Akun yang sudah ada saat migrasi tetap aktif dan dianggap sudah terverifikasi. Admin dapat mengelola akun member dari tab **Member** di portal admin; mengubah email memerlukan verifikasi ulang, sedangkan perubahan WhatsApp tidak. Penghapusan menonaktifkan akun tanpa menghapus riwayat transaksi.
+
+Admin menggunakan tabel `users` dengan `role='admin'`. Ganti password melalui tombol **Ganti Password** di portal; akun baru dapat dibuat dari tab **Admin** dan langsung tersimpan di database. Akun demo dibuat oleh seeder untuk instalasi awal; mengulang seed tidak mengatur ulang password admin yang sudah diubah.
 
 ## 3. Setup & Menjalankan Mobile Android (`/mobile`)
 
@@ -109,18 +117,31 @@ Portal admin web sudah dilayani langsung oleh backend Express, tidak memerlukan 
 3. Login menggunakan akun Admin demo:
    - Email: `admin@skomlaptop.id`
    - Password: `admin123`
+4. Setelah masuk, ubah password awal melalui tombol **Ganti Password**. Buat akun admin tambahan melalui tab **Admin**.
 
 Portal admin menyediakan manajemen:
 - Produk, termasuk pencarian, filter, stok, tambah/edit/hapus, dan galeri hingga 10 foto.
 - Pesanan, termasuk filter status, detail pembeli, bukti transfer, verifikasi, pemrosesan, penyelesaian, dan pembatalan.
 - Forum konsultasi, termasuk pencarian, perubahan status diskusi, dan balasan sebagai admin.
+- Akun admin, termasuk membuat admin baru dan mengganti password akun yang sedang digunakan.
 
 ## 4. Daftar Endpoint REST API
 
 ### Auth (`/api/auth`)
-- `POST /api/auth/register` — Registrasi akun member baru (mengembalikan JWT + user)
+- `POST /api/auth/register` — Registrasi akun member baru dan mengirim kode OTP email (belum mengembalikan JWT)
 - `POST /api/auth/login` — Login (mengembalikan JWT + user termasuk `role`)
 - `GET /api/auth/me` — Profil user yang sedang login (Bearer JWT)
+- `POST /api/auth/verify-email` — Verifikasi kode email (`email`, `code`)
+- `POST /api/auth/resend-verification` — Kirim ulang kode email (`email`)
+- `POST /api/auth/change-password` — Ganti password terautentikasi (`current_password`, `new_password`, `confirm_password`)
+
+### Member (`/api/users`)
+- `GET /api/users/admin/all` *(Admin)* — Daftar member beserta status aktivasi/verifikasi
+- `POST /api/users` *(Admin)* — Tambah member nonaktif dan kirim instruksi verifikasi
+- `PUT /api/users/:id` *(Admin)* — Ubah data member; perubahan email mengharuskan verifikasi ulang
+- `DELETE /api/users/:id` *(Admin)* — Nonaktifkan member secara soft-delete agar riwayat transaksi terjaga
+- `GET /api/users/admins` *(Admin)* — Daftar akun administrator
+- `POST /api/users/admins` *(Admin)* — Membuat akun admin aktif dengan password tersimpan sebagai hash
 
 ### Produk (`/api/products`)
 - `GET /api/products?search=&kategori=&sort=` — Katalog produk, pencarian & filter
@@ -138,10 +159,11 @@ Portal admin menyediakan manajemen:
 - `PUT /api/admin/orders/:id/status` *(Admin)* — Ubah status (`diproses`, `selesai`, `dibatalkan`, dll.; otomatis mengembalikan stok saat dibatalkan)
 
 ### Forum Konsultasi 2 Arah (`/api/konsultasi`)
-- `GET /api/konsultasi?status=&search=` — Feed pertanyaan terbaru beserta `jumlah_komentar`
+- Semua endpoint konsultasi memerlukan login. Member hanya melihat dan membalas diskusinya sendiri bersama Admin; Admin dapat mengakses seluruh diskusi.
+- `GET /api/konsultasi?status=&search=` *(Auth)* — Daftar diskusi milik member yang login; Admin melihat semua diskusi
 - `POST /api/konsultasi` *(Auth)* — Buat pertanyaan baru (`multipart/form-data`, lampiran `foto` opsional)
-- `GET /api/konsultasi/:id` — Detail pertanyaan & komentar berurutan (lengkap dengan `role` pengirim)
-- `POST /api/konsultasi/:id/komentar` *(Auth)* — Tambah balasan komentar (role `admin` tampil dengan lencana/badge **Admin** di mobile)
+- `GET /api/konsultasi/:id` *(Auth, Owner/Admin)* — Detail pertanyaan & komentar berurutan (lengkap dengan `role` pengirim)
+- `POST /api/konsultasi/:id/komentar` *(Auth, Owner/Admin)* — Tambah balasan teks dan/atau satu foto (`multipart/form-data`, lampiran `foto` opsional; maks. 5 MB). Member hanya dapat membalas saat diskusi terbuka; Admin tetap dapat membalas diskusi selesai dan tampil dengan lencana **Admin** di mobile.
 - `PUT /api/konsultasi/:id/status` *(Owner/Admin)* — Ubah status diskusi (`terbuka` / `selesai`)
 
 ### Artikel (`/api/articles`)
@@ -158,3 +180,10 @@ Portal admin menyediakan manajemen:
 - `POST /api/promos` *(Admin)* — Tambah promo, mendukung diskon persen/nominal dan upload gambar
 - `PUT /api/promos/:id` *(Admin)* — Edit promo, periode, status aktif, dan gambar
 - `DELETE /api/promos/:id` *(Admin)* — Hapus promo
+
+### Kategori Produk (`/api/categories`)
+- `GET /api/categories` — Daftar kategori aktif untuk filter dan formulir produk
+- `GET /api/categories/admin/all` *(Admin)* — Daftar seluruh kategori termasuk yang tidak aktif
+- `POST /api/categories` *(Admin)* — Tambah kategori dinamis
+- `PUT /api/categories/:id` *(Admin)* — Ubah nama atau status aktif kategori
+- `DELETE /api/categories/:id` *(Admin)* — Hapus kategori; produk kategori tersebut dipindahkan ke `Aksesoris`

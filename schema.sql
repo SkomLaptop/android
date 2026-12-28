@@ -9,6 +9,16 @@ CREATE DATABASE IF NOT EXISTS skomlaptop
 
 USE skomlaptop;
 
+-- 0. Tabel categories (Kategori Produk Dinamis)
+CREATE TABLE IF NOT EXISTS categories (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  nama VARCHAR(100) NOT NULL UNIQUE,
+  aktif TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_categories_nama (nama),
+  INDEX idx_categories_aktif (aktif)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 1. Tabel users (Akun Member & Admin)
 CREATE TABLE IF NOT EXISTS users (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -16,8 +26,76 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(150) NOT NULL UNIQUE,
   password VARCHAR(255) NOT NULL,
   no_whatsapp VARCHAR(30) NOT NULL,
+  profile_photo_url VARCHAR(255) NULL,
   role ENUM('member', 'admin') NOT NULL DEFAULT 'member',
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  email_verified_at DATETIME NULL,
+  whatsapp_verified_at DATETIME NULL,
+  admin_disabled_at DATETIME NULL,
+  deleted_at DATETIME NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS store_profile (
+  id TINYINT UNSIGNED PRIMARY KEY,
+  deskripsi TEXT NULL,
+  alamat TEXT NULL,
+  no_whatsapp VARCHAR(30) NULL,
+  linkedin_url VARCHAR(500) NULL,
+  facebook_url VARCHAR(500) NULL,
+  google_review_url VARCHAR(500) NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS store_profile_photos (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  foto_url VARCHAR(255) NOT NULL,
+  urutan INT NOT NULL DEFAULT 0,
+  is_primary TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_store_profile_photos_urutan (urutan)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS store_profile_certifications (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  nama VARCHAR(150) NOT NULL,
+  deskripsi TEXT NOT NULL,
+  urutan INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_store_profile_certifications_urutan (urutan)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS service_history (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  member_id INT NOT NULL,
+  merk_laptop VARCHAR(100) NOT NULL,
+  spesifikasi TEXT NOT NULL,
+  keluhan_pelanggan TEXT NOT NULL,
+  solusi TEXT NOT NULL,
+  lampiran_tanda_terima VARCHAR(255) NULL,
+  lampiran_invoice VARCHAR(255) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_service_history_member_created (member_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS member_verifications (
+  user_id INT PRIMARY KEY,
+  email_token_hash CHAR(64) NULL,
+  email_token_expires_at DATETIME NULL,
+  email_code_hash CHAR(64) NULL,
+  email_code_expires_at DATETIME NULL,
+  email_code_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  whatsapp_code_hash CHAR(64) NULL,
+  whatsapp_code_expires_at DATETIME NULL,
+  whatsapp_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  email_sent_at DATETIME NULL,
+  whatsapp_sent_at DATETIME NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_member_verifications_user
+    FOREIGN KEY (user_id) REFERENCES users(id)
+    ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 7. Tabel articles (Artikel Informasi untuk Member)
@@ -52,6 +130,7 @@ CREATE TABLE IF NOT EXISTS promos (
   id INT AUTO_INCREMENT PRIMARY KEY,
   nama VARCHAR(255) NOT NULL,
   deskripsi TEXT NULL,
+  ketentuan TEXT NULL,
   diskon_persen DECIMAL(5,2) NOT NULL DEFAULT 0,
   diskon_nominal DECIMAL(12,2) NOT NULL DEFAULT 0,
   gambar_url VARCHAR(255) NULL,
@@ -154,6 +233,7 @@ CREATE TABLE IF NOT EXISTS konsultasi_komentar (
   post_id INT NOT NULL,
   user_id INT NOT NULL,
   isi_komentar TEXT NOT NULL,
+  foto_url VARCHAR(255) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_konsultasi_komentar_post (post_id),
   INDEX idx_konsultasi_komentar_user (user_id),

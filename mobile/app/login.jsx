@@ -112,6 +112,13 @@ export default function LoginScreen() {
             )}
           </TouchableOpacity>
 
+          <TouchableOpacity
+            onPress={() => router.push({ pathname: '/verify-account', params: { email: email.trim().toLowerCase() } })}
+            className="mt-3 items-center py-2"
+          >
+            <Text className="text-xs font-semibold text-blue-700">Akun belum aktif? Lanjutkan verifikasi</Text>
+          </TouchableOpacity>
+
           <View className="flex-row items-center justify-center mt-4">
             <Text className="text-slate-500 text-xs">Belum punya akun? </Text>
             <TouchableOpacity onPress={() => router.replace('/register')}>

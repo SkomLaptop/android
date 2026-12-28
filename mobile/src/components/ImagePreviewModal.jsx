@@ -16,6 +16,7 @@ export function ImagePreviewModal({
   images,
   initialIndex = 0,
   title = 'Pratinjau Foto',
+  getImageHeaders,
   onClose,
 }) {
   const { width } = useWindowDimensions();
@@ -81,7 +82,7 @@ export function ImagePreviewModal({
         {list.length === 1 ? (
           <View className="flex-1 items-center justify-center px-3 pb-10">
             <Image
-              source={{ uri: list[0] }}
+              source={{ uri: list[0], headers: getImageHeaders?.(list[0]) }}
               className="w-full h-full"
               resizeMode="contain"
             />
@@ -102,7 +103,7 @@ export function ImagePreviewModal({
                   className="flex-1 items-center justify-center px-3"
                 >
                   <Image
-                    source={{ uri }}
+                    source={{ uri, headers: getImageHeaders?.(uri) }}
                     className="w-full h-full"
                     resizeMode="contain"
                   />

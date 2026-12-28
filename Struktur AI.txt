@@ -49,9 +49,30 @@ Di folder mobile: jalankan npm install dan npx expo start (tekan a untuk emulato
 3. Tambah fitur promo
 =============================
 1. simpan Kategori pada tabel dan dapat dirubah dinamis oleh admin
-2. 
+2. perbaiki tampilan view foto artikel ke model Carousel, tampilan saat ini ketika click foto tampilan tidak bagus, menumpuk dengan tampilan utama
+3. tampilan promo tidak bagus, menghalangi produk yang lain, buat seperti tampilan katalog beri tanda / badge promo  
+===================
+1. hilangkan badge PROMO pada kartu produk, promo hanya berlaku untuk produk yang diupload melalui menu "Promo"
+2. perbaiki tampilan artikel ketik di sentuh tampilan menumpuk tidak beraturan
 
+- pada view promo tampilkan deskripsi promo
+- buatkan produk promo dapat dimasukkan kedalam keranjang
+- perkecil tampilan view promo pada katalog
 
+- kesalahan produk saat click keranjang, saat click tampilan yang keluar produk lain
+- Tampilkan semua produk promo sesuai data promo aktif
+- ketidaksesuaian menu promo pada list [produk] dengan detailnya
+
+- hilangkan tombol keranjang pada menu promo
+- Hilangkan kolom produk pada list promo
+
+- tambahkan proses aktifasi Member baru melalui email dan no whatsapp yang didaftarkan pada saat registrasi, status Member aktif ketika email dan whatsapp sudah terkonfirmasi 
+- Member yang belum aktif tidak dapat login
+- tambahkan fitur change password pada menu member
+- tambahkan fitur user CRUD pada menu admin 
+
+- tambah fitur Profile Toko [dapat Upload foto lebih dari 1, link linkedIn, link facebook, link GRiview, sertifikasi inputan seperti deskripsi, deksripsi]
+- icon header SkomLaptop dapat dirubah dinamis sesuai dengan foto yang di upload
 
 
 

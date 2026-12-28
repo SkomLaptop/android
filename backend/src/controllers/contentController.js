@@ -1,5 +1,61 @@
 const pool = require('../config/db');
 const { getPublicUploadPath, removeUploadedFiles } = require('../config/upload');
+let promoTableSetupPromise = null;
+
+async function setupPromoTable() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS promos (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      nama VARCHAR(255) NOT NULL,
+      deskripsi TEXT NULL,
+      ketentuan TEXT NULL,
+      diskon_persen DECIMAL(5,2) NOT NULL DEFAULT 0,
+      diskon_nominal DECIMAL(12,2) NOT NULL DEFAULT 0,
+      gambar_url VARCHAR(255) NULL,
+      mulai_pada DATETIME NULL,
+      berakhir_pada DATETIME NULL,
+      aktif TINYINT(1) NOT NULL DEFAULT 1,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_promos_aktif (aktif),
+      INDEX idx_promos_periode (mulai_pada, berakhir_pada)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  const [promoProductForeignKeys] = await pool.query(`
+    SELECT DISTINCT CONSTRAINT_NAME
+    FROM information_schema.KEY_COLUMN_USAGE
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'promos'
+      AND COLUMN_NAME = 'product_id'
+      AND REFERENCED_TABLE_NAME IS NOT NULL
+  `);
+  for (const { CONSTRAINT_NAME: constraintName } of promoProductForeignKeys) {
+    const escapedName = constraintName.replace(/`/g, '``');
+    await pool.query(`ALTER TABLE promos DROP FOREIGN KEY \`${escapedName}\``);
+  }
+  const [promoProductColumn] = await pool.query(
+    "SHOW COLUMNS FROM promos LIKE 'product_id'"
+  );
+  if (promoProductColumn.length) {
+    await pool.query('ALTER TABLE promos DROP COLUMN product_id');
+  }
+  const [promoTermsColumn] = await pool.query(
+    "SHOW COLUMNS FROM promos LIKE 'ketentuan'"
+  );
+  if (!promoTermsColumn.length) {
+    await pool.query('ALTER TABLE promos ADD COLUMN ketentuan TEXT NULL AFTER deskripsi');
+  }
+}
+
+function ensurePromoTable() {
+  if (!promoTableSetupPromise) {
+    promoTableSetupPromise = setupPromoTable().catch((err) => {
+      promoTableSetupPromise = null;
+      throw err;
+    });
+  }
+  return promoTableSetupPromise;
+}
 
 async function ensureContentTables() {
   await pool.query(`
@@ -16,23 +72,7 @@ async function ensureContentTables() {
       INDEX idx_articles_created (created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS promos (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      nama VARCHAR(255) NOT NULL,
-      deskripsi TEXT NULL,
-      diskon_persen DECIMAL(5,2) NOT NULL DEFAULT 0,
-      diskon_nominal DECIMAL(12,2) NOT NULL DEFAULT 0,
-      gambar_url VARCHAR(255) NULL,
-      mulai_pada DATETIME NULL,
-      berakhir_pada DATETIME NULL,
-      aktif TINYINT(1) NOT NULL DEFAULT 1,
-      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      INDEX idx_promos_aktif (aktif),
-      INDEX idx_promos_periode (mulai_pada, berakhir_pada)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-  `);
+  await ensurePromoTable();
   await pool.query(`
     CREATE TABLE IF NOT EXISTS article_images (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -275,11 +315,12 @@ async function getActivePromos(req, res, next) {
   try {
     await ensureContentTables();
     const [rows] = await pool.query(`
-      SELECT * FROM promos
-      WHERE aktif=1
-        AND (mulai_pada IS NULL OR mulai_pada <= NOW())
-        AND (berakhir_pada IS NULL OR berakhir_pada >= NOW())
-      ORDER BY created_at DESC, id DESC
+      SELECT pr.*
+      FROM promos pr
+      WHERE pr.aktif=1
+        AND (pr.mulai_pada IS NULL OR pr.mulai_pada <= NOW())
+        AND (pr.berakhir_pada IS NULL OR pr.berakhir_pada >= NOW())
+      ORDER BY pr.created_at DESC, pr.id DESC
     `);
     return res.json({ success: true, data: rows, total: rows.length });
   } catch (err) {
@@ -290,7 +331,11 @@ async function getActivePromos(req, res, next) {
 async function getAdminPromos(req, res, next) {
   try {
     await ensureContentTables();
-    const [rows] = await pool.query('SELECT * FROM promos ORDER BY created_at DESC, id DESC');
+    const [rows] = await pool.query(`
+      SELECT pr.*
+      FROM promos pr
+      ORDER BY pr.created_at DESC, pr.id DESC
+    `);
     return res.json({ success: true, data: rows, total: rows.length });
   } catch (err) {
     return next(err);
@@ -303,6 +348,7 @@ function parsePromoBody(body, existing = null) {
   return {
     nama: String(body.nama ?? existing?.nama ?? '').trim(),
     deskripsi: String(body.deskripsi ?? existing?.deskripsi ?? '').trim(),
+    ketentuan: String(body.ketentuan ?? existing?.ketentuan ?? '').trim(),
     diskon_persen: Number.isFinite(diskonPersen) && diskonPersen >= 0 ? diskonPersen : -1,
     diskon_nominal: Number.isFinite(diskonNominal) && diskonNominal >= 0 ? diskonNominal : -1,
     mulai_pada: String(body.mulai_pada ?? existing?.mulai_pada ?? '').trim() || null,
@@ -322,9 +368,9 @@ async function createPromo(req, res, next) {
     }
     const gambarUrl = req.file ? getPublicUploadPath('promos', req.file.filename) : null;
     const [result] = await pool.query(
-      `INSERT INTO promos (nama, deskripsi, diskon_persen, diskon_nominal, gambar_url, mulai_pada, berakhir_pada, aktif)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [promo.nama, promo.deskripsi || null, promo.diskon_persen, promo.diskon_nominal, gambarUrl, promo.mulai_pada, promo.berakhir_pada, promo.aktif]
+      `INSERT INTO promos (nama, deskripsi, ketentuan, diskon_persen, diskon_nominal, gambar_url, mulai_pada, berakhir_pada, aktif)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [promo.nama, promo.deskripsi || null, promo.ketentuan || null, promo.diskon_persen, promo.diskon_nominal, gambarUrl, promo.mulai_pada, promo.berakhir_pada, promo.aktif]
     );
     const [rows] = await pool.query('SELECT * FROM promos WHERE id=? LIMIT 1', [result.insertId]);
     return res.status(201).json({ success: true, message: 'Promo berhasil ditambahkan.', data: rows[0] });
@@ -351,8 +397,8 @@ async function updatePromo(req, res, next) {
     }
     const gambarUrl = req.file ? getPublicUploadPath('promos', req.file.filename) : existing[0].gambar_url;
     await pool.query(
-      'UPDATE promos SET nama=?, deskripsi=?, diskon_persen=?, diskon_nominal=?, gambar_url=?, mulai_pada=?, berakhir_pada=?, aktif=? WHERE id=?',
-      [promo.nama, promo.deskripsi || null, promo.diskon_persen, promo.diskon_nominal, gambarUrl, promo.mulai_pada, promo.berakhir_pada, promo.aktif, id]
+      'UPDATE promos SET nama=?, deskripsi=?, ketentuan=?, diskon_persen=?, diskon_nominal=?, gambar_url=?, mulai_pada=?, berakhir_pada=?, aktif=? WHERE id=?',
+      [promo.nama, promo.deskripsi || null, promo.ketentuan || null, promo.diskon_persen, promo.diskon_nominal, gambarUrl, promo.mulai_pada, promo.berakhir_pada, promo.aktif, id]
     );
     const [rows] = await pool.query('SELECT * FROM promos WHERE id=? LIMIT 1', [id]);
     return res.json({ success: true, message: 'Promo berhasil diperbarui.', data: rows[0] });
@@ -375,6 +421,7 @@ async function deletePromo(req, res, next) {
 }
 
 module.exports = {
+  ensurePromoTable,
   getPublishedArticles,
   getPublishedArticleById,
   getAdminArticles,

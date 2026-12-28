@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -21,7 +21,6 @@ import {
   buildImageFormPart,
 } from '../../src/utils/imagePicker';
 
-const PRODUCT_CATEGORIES = DEFAULT_CATEGORIES.filter((c) => c !== 'Semua');
 const MAX_PRODUCT_PHOTOS = 10;
 
 export default function AddProductScreen() {
@@ -29,12 +28,29 @@ export default function AddProductScreen() {
   const { isAdmin } = useAuth();
 
   const [namaProduk, setNamaProduk] = useState('');
-  const [kategori, setKategori] = useState(PRODUCT_CATEGORIES[0]);
+  const [productCategories, setProductCategories] = useState(
+    DEFAULT_CATEGORIES.filter((c) => c !== 'Semua')
+  );
+  const [kategori, setKategori] = useState('Gaming');
   const [harga, setHarga] = useState('');
   const [stok, setStok] = useState('5');
   const [deskripsi, setDeskripsi] = useState('');
   const [fotoAssets, setFotoAssets] = useState([]);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    api.get('/categories')
+      .then((res) => {
+        const names = res.data?.categories ||
+          res.data?.data?.map((item) => item.nama) ||
+          [];
+        if (names.length) {
+          setProductCategories(names);
+          setKategori((current) => names.includes(current) ? current : names[0]);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   if (!isAdmin) {
     return (
@@ -274,7 +290,7 @@ export default function AddProductScreen() {
 
           <Text className="text-slate-700 text-xs font-bold mb-1.5">Kategori *</Text>
           <View className="flex-row flex-wrap gap-2 mb-3.5">
-            {PRODUCT_CATEGORIES.map((cat) => {
+            {productCategories.map((cat) => {
               const active = kategori === cat;
               return (
                 <TouchableOpacity

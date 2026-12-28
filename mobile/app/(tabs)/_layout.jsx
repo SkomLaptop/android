@@ -120,6 +120,12 @@ export default function TabsLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="service-history"
+        options={{
+          href: null,
+        }}
+      />
     </Tabs>
   );
 }

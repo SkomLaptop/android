@@ -44,20 +44,37 @@ export default function RegisterScreen() {
 
     setSubmitting(true);
     try {
+      const emailAddress = email.trim().toLowerCase();
       await register({
         nama_lengkap: namaLengkap.trim(),
-        email: email.trim(),
+        email: emailAddress,
         no_whatsapp: noWhatsapp.trim(),
         password,
       });
 
       Alert.alert(
-        'Pendaftaran Berhasil',
-        'Akun member SkomLaptop Anda sudah aktif!',
-        [{ text: 'Mulai Belanja', onPress: () => router.replace('/(tabs)') }]
+        'Periksa Email',
+        'Pendaftaran tercatat. Masukkan kode verifikasi yang dikirim ke email untuk mengaktifkan akun.',
+        [{ text: 'Lanjut', onPress: () => router.replace({ pathname: '/verify-account', params: { email: emailAddress } }) }]
       );
     } catch (err) {
-      Alert.alert('Registrasi Gagal', getApiErrorMessage(err));
+      if (err?.response?.data?.accountCreated) {
+        const emailAddress = email.trim().toLowerCase();
+        const delivery = err.response.data.delivery;
+        const failedChannels = delivery
+          ? [
+              !delivery.email ? 'Email belum terkirim.' : '',
+              ...Object.values(delivery.errors || {}),
+            ].filter(Boolean).join('\n')
+          : '';
+        Alert.alert(
+          'Akun Dibuat, Verifikasi Tertunda',
+          [getApiErrorMessage(err), failedChannels].filter(Boolean).join('\n\n'),
+          [{ text: 'Lanjut Verifikasi', onPress: () => router.replace({ pathname: '/verify-account', params: { email: emailAddress } }) }]
+        );
+      } else {
+        Alert.alert('Registrasi Gagal', getApiErrorMessage(err));
+      }
     } finally {
       setSubmitting(false);
     }

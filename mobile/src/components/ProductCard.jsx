@@ -100,6 +100,7 @@ export function ProductCard({ product, onPress, onAddToCart }) {
           </Text>
         </View>
 
+
         {images.length > 1 && (
           <View
             pointerEvents="none"

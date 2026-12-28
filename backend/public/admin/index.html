@@ -109,6 +109,11 @@
           <span id="nav-badge-orders" class="nav-badge badge-amber hidden">0</span>
         </button>
 
+        <button type="button" class="nav-item" data-tab="service-history">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h16M4 19h10"></path><path d="M19 16v6m-3-3h6"></path></svg>
+          <span>Riwayat Service</span>
+        </button>
+
         <button type="button" class="nav-item" data-tab="konsultasi">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"></path></svg>
           <span>Konsultasi</span>
@@ -124,6 +129,26 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"></path><circle cx="7" cy="7" r="1"></circle></svg>
           <span>Promo</span>
         </button>
+
+        <button type="button" class="nav-item" data-tab="kategori">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"></path></svg>
+          <span>Kategori</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="store-profile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h18l-1.5-6h-15L3 10z"></path><path d="M5 10v10h14V10M9 20v-6h6v6"></path></svg>
+          <span>Profil Toko</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="users">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M20 8v6M23 11h-6"></path></svg>
+          <span>Member</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="admins">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"></path><path d="M9 12l2 2 4-4"></path></svg>
+          <span>Admin</span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
@@ -134,6 +159,9 @@
             <div id="admin-email" class="admin-email">admin@skomlaptop.id</div>
           </div>
         </div>
+        <button type="button" id="change-admin-password-btn" class="btn btn-outline-light btn-block btn-sm sidebar-password-btn">
+          Ganti Password
+        </button>
         <button type="button" id="logout-btn" class="btn btn-outline-light btn-block btn-sm">
           Keluar
         </button>
@@ -247,6 +275,20 @@
           </div>
         </section>
 
+        <section id="tab-service-history" class="tab-panel hidden">
+          <div class="card">
+            <div class="toolbar">
+              <div class="toolbar-left">
+                <span class="muted-text">Catatan servis dan lampiran PDF yang dapat dilihat member terkait.</span>
+              </div>
+              <div class="toolbar-right">
+                <button type="button" id="service-history-add-btn" class="btn btn-primary btn-sm">+ Tambah Riwayat Service</button>
+              </div>
+            </div>
+            <div id="service-history-table-wrap" class="table-wrap"></div>
+          </div>
+        </section>
+
         <!-- TAB: KONSULTASI -->
         <section id="tab-konsultasi" class="tab-panel hidden">
           <div class="forum-layout">
@@ -303,6 +345,116 @@
               </div>
             </div>
             <div id="promos-table-wrap" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- TAB: KATEGORI -->
+        <section id="tab-kategori" class="tab-panel hidden">
+          <div class="card">
+            <div class="toolbar">
+              <div class="toolbar-left">
+                <span class="muted-text">Kategori tersimpan dalam database dan dapat diubah admin.</span>
+              </div>
+              <div class="toolbar-right">
+                <button type="button" id="category-add-btn" class="btn btn-primary btn-sm">+ Tambah Kategori</button>
+              </div>
+            </div>
+            <div id="categories-table-wrap" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <section id="tab-store-profile" class="tab-panel hidden">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Profil Toko</h3>
+                <p class="muted-text">Kelola informasi yang tampil di halaman Profil Toko dan ikon katalog.</p>
+              </div>
+            </div>
+            <form id="store-profile-form" class="store-profile-form">
+              <div id="store-profile-error" class="form-alert hidden"></div>
+              <div class="form-group">
+                <label for="store-profile-description">Deskripsi Toko</label>
+                <textarea id="store-profile-description" class="form-control" rows="5" maxlength="10000" placeholder="Ceritakan tentang toko..."></textarea>
+              </div>
+              <div class="form-group">
+                <label for="store-profile-address">Alamat Toko</label>
+                <textarea id="store-profile-address" class="form-control" rows="3" maxlength="1000" placeholder="Masukkan alamat lengkap toko..."></textarea>
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="store-profile-whatsapp">No WhatsApp</label>
+                  <input id="store-profile-whatsapp" class="form-control" type="tel" maxlength="30" placeholder="0812... atau +62812..." />
+                </div>
+                <div class="form-group">
+                  <label for="store-profile-linkedin">Link LinkedIn</label>
+                  <input id="store-profile-linkedin" class="form-control" type="url" placeholder="https://..." />
+                </div>
+                <div class="form-group">
+                  <label for="store-profile-facebook">Link Facebook</label>
+                  <input id="store-profile-facebook" class="form-control" type="url" placeholder="https://..." />
+                </div>
+                <div class="form-group">
+                  <label for="store-profile-google-review">Link Google Review</label>
+                  <input id="store-profile-google-review" class="form-control" type="url" placeholder="https://..." />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <div class="store-profile-section-heading">
+                  <div>
+                    <label>Foto Toko</label>
+                    <p class="muted-text">Maksimal 10 foto. Pilih satu foto utama untuk ikon di header katalog.</p>
+                  </div>
+                  <label for="store-profile-photo-input" class="btn btn-secondary btn-sm">+ Pilih Foto</label>
+                  <input id="store-profile-photo-input" type="file" accept="image/*" multiple hidden />
+                </div>
+                <div id="store-profile-photos" class="photo-preview-grid"></div>
+              </div>
+
+              <div class="form-group">
+                <div class="store-profile-section-heading">
+                  <div>
+                    <label>Sertifikasi</label>
+                    <p class="muted-text">Tambahkan nama dan deskripsi untuk setiap sertifikasi.</p>
+                  </div>
+                  <button type="button" id="store-profile-add-certification" class="btn btn-secondary btn-sm">+ Sertifikasi</button>
+                </div>
+                <div id="store-profile-certifications"></div>
+              </div>
+
+              <div class="store-profile-submit">
+                <button type="submit" id="store-profile-save-btn" class="btn btn-primary">Simpan Profil Toko</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section id="tab-users" class="tab-panel hidden">
+          <div class="card">
+            <div class="toolbar">
+              <div class="toolbar-left">
+                <span class="muted-text">Kelola akun member. Perubahan email mengharuskan verifikasi ulang melalui kode email.</span>
+              </div>
+              <div class="toolbar-right">
+                <button type="button" id="member-add-btn" class="btn btn-primary btn-sm">+ Tambah Member</button>
+              </div>
+            </div>
+            <div id="members-table-wrap" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <section id="tab-admins" class="tab-panel hidden">
+          <div class="card">
+            <div class="toolbar">
+              <div class="toolbar-left">
+                <span class="muted-text">Akun admin disimpan di database dan dapat digunakan untuk masuk ke portal admin.</span>
+              </div>
+              <div class="toolbar-right">
+                <button type="button" id="admin-add-btn" class="btn btn-primary btn-sm">+ Buat Admin</button>
+              </div>
+            </div>
+            <div id="admins-table-wrap" class="table-wrap"></div>
           </div>
         </section>
       </div>
@@ -491,6 +643,10 @@
           <label for="promo-description">Deskripsi</label>
           <textarea id="promo-description" rows="3"></textarea>
         </div>
+        <div class="field">
+          <label for="promo-terms">Ketentuan Promo</label>
+          <textarea id="promo-terms" rows="3" placeholder="Contoh: Berlaku untuk pembelian minimal Rp5.000.000, tidak dapat digabung dengan promo lain"></textarea>
+        </div>
         <div class="form-grid">
           <div class="field">
             <label for="promo-percent">Diskon Persen (%)</label>
@@ -523,6 +679,195 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-close-modal="promo-modal">Batal</button>
           <button type="submit" id="promo-save-btn" class="btn btn-primary">Simpan Promo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: KATEGORI -->
+  <div id="category-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 id="category-modal-title">Tambah Kategori</h3>
+        <button type="button" class="icon-btn" data-close-modal="category-modal" aria-label="Tutup">✕</button>
+      </div>
+      <form id="category-form" class="modal-body" novalidate>
+        <div id="category-form-error" class="alert alert-error hidden"></div>
+        <div class="field">
+          <label for="category-name">Nama Kategori *</label>
+          <input id="category-name" type="text" required />
+        </div>
+        <div class="field">
+          <label for="category-active">Status</label>
+          <select id="category-active">
+            <option value="1">Aktif</option>
+            <option value="0">Tidak Aktif</option>
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="category-modal">Batal</button>
+          <button type="submit" id="category-save-btn" class="btn btn-primary">Simpan Kategori</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="service-history-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="service-history-modal-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="service-history-modal-title">Tambah Riwayat Service</h3>
+        <button type="button" class="icon-btn" data-close-modal="service-history-modal" aria-label="Tutup">✕</button>
+      </div>
+      <form id="service-history-form" class="modal-body" novalidate>
+        <div id="service-history-form-error" class="alert alert-error hidden"></div>
+        <div class="field">
+          <label for="service-history-member">Member *</label>
+          <select id="service-history-member" required></select>
+        </div>
+        <div class="field">
+          <label for="service-history-brand">Merk Laptop *</label>
+          <input id="service-history-brand" type="text" maxlength="100" required />
+        </div>
+        <div class="field">
+          <label for="service-history-specs">Spesifikasi *</label>
+          <textarea id="service-history-specs" rows="3" required></textarea>
+        </div>
+        <div class="field">
+          <label for="service-history-complaint">Keluhan Pelanggan *</label>
+          <textarea id="service-history-complaint" rows="3" required></textarea>
+        </div>
+        <div class="field">
+          <label for="service-history-solution">Solusi *</label>
+          <textarea id="service-history-solution" rows="3" required></textarea>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="service-history-receipt">Lampiran Tanda Terima (PDF, maks. 10 MB)</label>
+            <div id="service-history-receipt-current" class="muted-text"></div>
+            <input id="service-history-receipt" type="file" accept="application/pdf,.pdf" />
+            <label id="service-history-receipt-remove-wrap" class="checkbox-label hidden">
+              <input id="service-history-receipt-remove" type="checkbox" />
+              Hapus lampiran lama
+            </label>
+          </div>
+          <div class="field">
+            <label for="service-history-invoice">Lampiran Invoice (PDF, maks. 10 MB)</label>
+            <div id="service-history-invoice-current" class="muted-text"></div>
+            <input id="service-history-invoice" type="file" accept="application/pdf,.pdf" />
+            <label id="service-history-invoice-remove-wrap" class="checkbox-label hidden">
+              <input id="service-history-invoice-remove" type="checkbox" />
+              Hapus lampiran lama
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="service-history-modal">Batal</button>
+          <button type="submit" id="service-history-save-btn" class="btn btn-primary">Simpan Riwayat</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="member-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="member-modal-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="member-modal-title">Tambah Member</h3>
+        <button type="button" class="icon-btn" data-close-modal="member-modal" aria-label="Tutup">✕</button>
+      </div>
+      <form id="member-form" class="modal-body" novalidate>
+        <div id="member-form-error" class="alert alert-error hidden"></div>
+        <div class="field">
+          <label for="member-name">Nama Lengkap *</label>
+          <input id="member-name" type="text" required />
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="member-email">Email *</label>
+            <input id="member-email" type="email" required />
+          </div>
+          <div class="field">
+            <label for="member-whatsapp">Nomor WhatsApp *</label>
+            <input id="member-whatsapp" type="tel" required />
+          </div>
+        </div>
+        <div id="member-password-field" class="field">
+          <label for="member-password">Password awal *</label>
+          <input id="member-password" type="password" minlength="6" autocomplete="new-password" />
+          <span class="muted-text">Member baru tetap harus mengonfirmasi email dan WhatsApp sebelum login.</span>
+        </div>
+        <div class="field">
+          <label for="member-active">Status Akun</label>
+          <select id="member-active">
+            <option value="0">Tidak Aktif</option>
+            <option value="1">Aktif (hanya setelah email terverifikasi)</option>
+          </select>
+        </div>
+        <p class="muted-text">Mengubah email akan menonaktifkan akun sementara dan mengirim kode verifikasi baru. Perubahan nomor WhatsApp tidak memerlukan verifikasi ulang.</p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="member-modal">Batal</button>
+          <button type="submit" id="member-save-btn" class="btn btn-primary">Simpan Member</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="admin-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="admin-modal-title">Buat Akun Admin</h3>
+        <button type="button" class="icon-btn" data-close-modal="admin-modal" aria-label="Tutup">✕</button>
+      </div>
+      <form id="admin-form" class="modal-body" novalidate>
+        <div id="admin-form-error" class="alert alert-error hidden"></div>
+        <div class="field">
+          <label for="admin-new-name">Nama Lengkap *</label>
+          <input id="admin-new-name" type="text" required />
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="admin-new-email">Email *</label>
+            <input id="admin-new-email" type="email" autocomplete="username" required />
+          </div>
+          <div class="field">
+            <label for="admin-new-whatsapp">Nomor WhatsApp *</label>
+            <input id="admin-new-whatsapp" type="tel" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="admin-new-password">Password awal *</label>
+          <input id="admin-new-password" type="password" minlength="6" autocomplete="new-password" required />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="admin-modal">Batal</button>
+          <button type="submit" id="admin-save-btn" class="btn btn-primary">Buat Admin</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="admin-password-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="admin-password-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 id="admin-password-title">Ganti Password Admin</h3>
+        <button type="button" class="icon-btn" data-close-modal="admin-password-modal" aria-label="Tutup">✕</button>
+      </div>
+      <form id="admin-password-form" class="modal-body" novalidate>
+        <div id="admin-password-error" class="alert alert-error hidden"></div>
+        <div class="field">
+          <label for="admin-current-password">Password Saat Ini *</label>
+          <input id="admin-current-password" type="password" autocomplete="current-password" required />
+        </div>
+        <div class="field">
+          <label for="admin-new-password-change">Password Baru *</label>
+          <input id="admin-new-password-change" type="password" minlength="6" autocomplete="new-password" required />
+        </div>
+        <div class="field">
+          <label for="admin-confirm-password">Konfirmasi Password Baru *</label>
+          <input id="admin-confirm-password" type="password" minlength="6" autocomplete="new-password" required />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="admin-password-modal">Batal</button>
+          <button type="submit" id="admin-password-save-btn" class="btn btn-primary">Simpan Password</button>
         </div>
       </form>
     </div>

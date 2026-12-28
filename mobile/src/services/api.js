@@ -53,6 +53,42 @@ export function resolveImageUrl(pathOrUrl) {
   return `${currentServerUrl}${normalized}`;
 }
 
+export function resolveKonsultasiImageUrl(pathOrUrl) {
+  const resolved = resolveImageUrl(pathOrUrl);
+  if (!resolved) return null;
+  const privatePathIndex = resolved.indexOf('/uploads/konsultasi/');
+  if (privatePathIndex >= 0) {
+    return `${currentServerUrl}${resolved.slice(privatePathIndex)}`;
+  }
+  return resolved;
+}
+
+export function getKonsultasiImageHeaders(imageUrl, token) {
+  const privateImagePrefix = `${currentServerUrl}/uploads/konsultasi/`;
+  if (token && imageUrl?.startsWith(privateImagePrefix)) {
+    return { Authorization: `Bearer ${token}` };
+  }
+  return undefined;
+}
+
+export function resolveUserProfileImageUrl(pathOrUrl) {
+  const resolved = resolveImageUrl(pathOrUrl);
+  if (!resolved) return null;
+  const privatePathIndex = resolved.indexOf('/uploads/profile-photos/');
+  if (privatePathIndex >= 0) {
+    return `${currentServerUrl}${resolved.slice(privatePathIndex)}`;
+  }
+  return resolved;
+}
+
+export function getUserProfileImageHeaders(imageUrl, token) {
+  const privateImagePrefix = `${currentServerUrl}/uploads/profile-photos/`;
+  if (token && imageUrl?.startsWith(privateImagePrefix)) {
+    return { Authorization: `Bearer ${token}` };
+  }
+  return undefined;
+}
+
 export function resolveProductImages(product) {
   if (!product) return [];
   const rawList =

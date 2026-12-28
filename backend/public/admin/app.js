@@ -6,6 +6,7 @@
   const MAX_FILE_SIZE = 5 * 1024 * 1024;
   const ALLOWED_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
   const DEFAULT_CATEGORIES = ['Gaming', 'Ultrabook', 'Office', 'Workstation', 'Aksesoris', 'Sparepart'];
+  const konsultasiImageObjectUrls = new Set();
 
   const ORDER_STATUS_META = {
     menunggu_pembayaran: { label: 'Menunggu Bayar', badge: 'badge-amber' },
@@ -33,6 +34,10 @@
       title: 'Manajemen Pesanan',
       subtitle: 'Verifikasi bukti transfer manual dan perbarui status pesanan',
     },
+    'service-history': {
+      title: 'Riwayat Service',
+      subtitle: 'Kelola catatan servis dan lampiran PDF member',
+    },
     konsultasi: {
       title: 'Forum Konsultasi',
       subtitle: 'Balas pertanyaan pelanggan dan kelola status diskusi',
@@ -44,6 +49,22 @@
     promo: {
       title: 'Manajemen Promo',
       subtitle: 'Kelola promo aktif, diskon, periode, dan gambar',
+    },
+    kategori: {
+      title: 'Manajemen Kategori',
+      subtitle: 'Tambah, ubah, aktifkan, atau nonaktifkan kategori produk',
+    },
+    'store-profile': {
+      title: 'Profil Toko',
+      subtitle: 'Kelola deskripsi, alamat, WhatsApp, foto, tautan, dan sertifikasi toko',
+    },
+    users: {
+      title: 'Manajemen Member',
+      subtitle: 'Kelola data dan status verifikasi akun member',
+    },
+    admins: {
+      title: 'Manajemen Admin',
+      subtitle: 'Kelola akun administrator yang dapat masuk ke portal',
     },
   };
 
@@ -59,6 +80,8 @@
 
     orders: [],
     orderStatusFilter: 'semua',
+    serviceHistories: [],
+    editingServiceHistoryId: null,
 
     konsultasiPosts: [],
     konsultasiFilters: { search: '', status: 'semua' },
@@ -70,6 +93,13 @@
     articlePhotos: [],
     promos: [],
     editingPromoId: null,
+    categories: [],
+    editingCategoryId: null,
+    members: [],
+    editingMemberId: null,
+    admins: [],
+    storeProfilePhotos: [],
+    storeProfileCertifications: [],
 
     editingProductId: null,
     // Each item: { kind: 'existing', url, preview } | { kind: 'new', file, preview }
@@ -108,6 +138,20 @@
       return str;
     }
     return '';
+  }
+
+  function safeKonsultasiImageUrl(url) {
+    const safe = safeUrl(url);
+    if (!safe) return '';
+    try {
+      const parsed = new URL(safe, window.location.origin);
+      if (parsed.pathname.startsWith('/uploads/konsultasi/')) {
+        return `${parsed.pathname}${parsed.search}`;
+      }
+    } catch {
+      return safe;
+    }
+    return safe;
   }
 
   function formatRupiah(value) {
@@ -204,6 +248,22 @@
     return data;
   }
 
+  async function loadPrivateKonsultasiImage(image) {
+    const response = await fetch(image.dataset.privateSrc, {
+      headers: { Authorization: `Bearer ${state.token}` },
+    });
+    if (!response.ok) throw new Error('Foto konsultasi tidak dapat dimuat.');
+    const objectUrl = URL.createObjectURL(await response.blob());
+    konsultasiImageObjectUrls.add(objectUrl);
+    image.src = objectUrl;
+    image.dataset.objectUrl = objectUrl;
+  }
+
+  function clearPrivateKonsultasiImages() {
+    konsultasiImageObjectUrls.forEach((url) => URL.revokeObjectURL(url));
+    konsultasiImageObjectUrls.clear();
+  }
+
   // ---------- AUTH ----------
   function saveSession(token, user) {
     state.token = token;
@@ -286,6 +346,12 @@
     renderOrdersTable();
   }
 
+  async function loadServiceHistory() {
+    const res = await apiRequest('/service-history/admin/all');
+    state.serviceHistories = res.data || [];
+    renderServiceHistoryTable();
+  }
+
   async function loadKonsultasiPosts() {
     const params = new URLSearchParams();
     if (state.konsultasiFilters.search.trim()) {
@@ -301,6 +367,7 @@
   }
 
   async function loadKonsultasiDetail(postId) {
+    clearPrivateKonsultasiImages();
     state.activeKonsultasiId = postId;
     renderKonsultasiList();
     $('konsultasi-detail').innerHTML = '<div class="empty-state">Memuat detail diskusi...</div>';
@@ -328,15 +395,189 @@
     renderPromosTable();
   }
 
+  async function loadCategories() {
+    const res = await apiRequest('/categories/admin/all');
+    state.categories = res.data || [];
+    renderCategoriesTable();
+  }
+
+  async function loadMembers() {
+    const res = await apiRequest('/users/admin/all');
+    state.members = res.data || [];
+    renderMembersTable();
+  }
+
+  async function loadAdmins() {
+    const res = await apiRequest('/users/admins');
+    state.admins = res.data || [];
+    renderAdminAccounts();
+  }
+
+  function clearStoreProfileObjectUrls() {
+    state.storeProfilePhotos.forEach((photo) => {
+      if (photo.kind === 'new' && photo.preview) URL.revokeObjectURL(photo.preview);
+    });
+  }
+
+  function renderStoreProfilePhotos() {
+    const container = $('store-profile-photos');
+    if (!state.storeProfilePhotos.length) {
+      container.innerHTML = '<div class="empty-state">Belum ada foto toko. Pilih foto untuk ditambahkan.</div>';
+      return;
+    }
+
+    container.innerHTML = state.storeProfilePhotos.map((photo, index) => `
+      <div class="photo-tile ${photo.isPrimary ? 'primary' : ''}">
+        <div class="photo-tile-img-wrap">
+          <img src="${escapeHtml(safeUrl(photo.preview))}" alt="Foto toko ${index + 1}" />
+        </div>
+        <div class="store-photo-actions">
+          <label class="store-photo-primary">
+            <input type="radio" name="store-profile-primary" data-store-primary="${index}" ${photo.isPrimary ? 'checked' : ''} />
+            Foto utama
+          </label>
+          <button type="button" class="btn btn-danger-soft btn-xs" data-remove-store-photo="${index}">Hapus</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderStoreProfileCertifications() {
+    const container = $('store-profile-certifications');
+    if (!state.storeProfileCertifications.length) {
+      container.innerHTML = '<div class="empty-state">Belum ada sertifikasi.</div>';
+      return;
+    }
+
+    container.innerHTML = state.storeProfileCertifications.map((certification, index) => `
+      <div class="store-certification-row" data-store-certification="${index}">
+        <div class="form-group">
+          <label for="store-certification-name-${index}">Nama Sertifikasi</label>
+          <input id="store-certification-name-${index}" class="form-control" data-certification-field="nama" type="text" maxlength="150" value="${escapeHtml(certification.nama)}" required />
+        </div>
+        <div class="form-group">
+          <label for="store-certification-description-${index}">Deskripsi</label>
+          <textarea id="store-certification-description-${index}" class="form-control" data-certification-field="deskripsi" rows="2" required>${escapeHtml(certification.deskripsi)}</textarea>
+        </div>
+        <button type="button" class="btn btn-danger-soft btn-xs" data-remove-store-certification="${index}">Hapus Sertifikasi</button>
+      </div>
+    `).join('');
+  }
+
+  async function loadStoreProfile() {
+    const res = await apiRequest('/store-profile');
+    const profile = res.data || {};
+    clearStoreProfileObjectUrls();
+    state.storeProfilePhotos = (profile.photos || []).map((photo) => ({
+      kind: 'existing',
+      url: photo.foto_url,
+      preview: photo.foto_url,
+      isPrimary: Boolean(Number(photo.is_primary)),
+    }));
+    state.storeProfileCertifications = profile.certifications || [];
+    $('store-profile-description').value = profile.deskripsi || '';
+    $('store-profile-address').value = profile.alamat || '';
+    $('store-profile-whatsapp').value = profile.no_whatsapp || '';
+    $('store-profile-linkedin').value = profile.linkedin_url || '';
+    $('store-profile-facebook').value = profile.facebook_url || '';
+    $('store-profile-google-review').value = profile.google_review_url || '';
+    showAlert('store-profile-error', '');
+    renderStoreProfilePhotos();
+    renderStoreProfileCertifications();
+  }
+
+  function addStoreProfilePhotos(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    if (files.length + state.storeProfilePhotos.length > MAX_PHOTOS) {
+      showToast(`Maksimal ${MAX_PHOTOS} foto Profil Toko.`, 'error');
+      return;
+    }
+    const invalidFile = files.find((file) => !ALLOWED_TYPES.has(file.type) || file.size > MAX_FILE_SIZE);
+    if (invalidFile) {
+      showToast('Foto harus berformat JPG, PNG, atau WebP dan maksimal 5 MB per file.', 'error');
+      return;
+    }
+    files.forEach((file) => {
+      state.storeProfilePhotos.push({
+        kind: 'new',
+        file,
+        preview: URL.createObjectURL(file),
+        isPrimary: state.storeProfilePhotos.length === 0,
+      });
+    });
+    renderStoreProfilePhotos();
+  }
+
+  async function handleStoreProfileSubmit(event) {
+    event.preventDefault();
+    showAlert('store-profile-error', '');
+    if (state.storeProfilePhotos.length && !state.storeProfilePhotos.some((photo) => photo.isPrimary)) {
+      showAlert('store-profile-error', 'Pilih satu foto utama untuk ikon header katalog.');
+      return;
+    }
+    if (state.storeProfileCertifications.length > 30) {
+      showAlert('store-profile-error', 'Maksimal 30 sertifikasi.');
+      return;
+    }
+    const invalidCertification = state.storeProfileCertifications.some(
+      (certification) => !certification.nama.trim() || !certification.deskripsi.trim()
+    );
+    if (invalidCertification) {
+      showAlert('store-profile-error', 'Nama dan deskripsi setiap sertifikasi wajib diisi.');
+      return;
+    }
+
+    const button = $('store-profile-save-btn');
+    button.disabled = true;
+    button.textContent = 'Menyimpan...';
+    const formData = new FormData();
+    let uploadIndex = 0;
+    const photos = state.storeProfilePhotos.map((photo) => {
+      if (photo.kind === 'existing') {
+        return { type: 'existing', url: photo.url, is_primary: photo.isPrimary };
+      }
+      const currentIndex = uploadIndex++;
+      formData.append('photos', photo.file);
+      return { type: 'new', index: currentIndex, is_primary: photo.isPrimary };
+    });
+    formData.append('profile', JSON.stringify({
+      deskripsi: $('store-profile-description').value,
+      alamat: $('store-profile-address').value,
+      no_whatsapp: $('store-profile-whatsapp').value,
+      linkedin_url: $('store-profile-linkedin').value,
+      facebook_url: $('store-profile-facebook').value,
+      google_review_url: $('store-profile-google-review').value,
+      photos,
+      certifications: state.storeProfileCertifications,
+    }));
+
+    try {
+      const res = await apiRequest('/store-profile', { method: 'PUT', body: formData });
+      showToast(res.message || 'Profil Toko berhasil diperbarui.', 'success');
+      await loadStoreProfile();
+    } catch (err) {
+      showAlert('store-profile-error', err.message || 'Gagal menyimpan Profil Toko.');
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Simpan Profil Toko';
+    }
+  }
+
   async function refreshAllData() {
     try {
       await Promise.all([
         loadAllProductsStats(),
         loadProducts(),
         loadOrders(),
+        loadServiceHistory(),
         loadKonsultasiPosts(),
         loadArticles(),
         loadPromos(),
+        loadCategories(),
+        loadMembers(),
+        loadAdmins(),
+        loadStoreProfile(),
       ]);
       renderDashboard();
       updateSidebarBadges();
@@ -628,6 +869,9 @@
       state.articlePhotos = [];
       state.editingArticleId = null;
     }
+    if (modalId === 'service-history-modal') {
+      state.editingServiceHistoryId = null;
+    }
   }
 
   function updatePricePreview() {
@@ -803,6 +1047,181 @@
           updateSidebarBadges();
         } catch (err) {
           showToast(err.message, 'error');
+        }
+      },
+    });
+  }
+
+  // ---------- SERVICE HISTORY ----------
+  function renderServiceHistoryTable() {
+    const wrap = $('service-history-table-wrap');
+    if (state.serviceHistories.length === 0) {
+      wrap.innerHTML = '<div class="empty-state">Belum ada riwayat service.</div>';
+      return;
+    }
+
+    wrap.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Member</th>
+            <th>Merk Laptop</th>
+            <th>Spesifikasi</th>
+            <th>Keluhan</th>
+            <th>Solusi</th>
+            <th>Lampiran</th>
+            <th>Tanggal</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${state.serviceHistories.map((record) => `
+            <tr>
+              <td><strong>${escapeHtml(record.nama_member || '-')}</strong><br /><span class="muted-text">${escapeHtml(record.email_member || '')}</span></td>
+              <td>${escapeHtml(record.merk_laptop)}</td>
+              <td>${escapeHtml(record.spesifikasi)}</td>
+              <td>${escapeHtml(record.keluhan_pelanggan)}</td>
+              <td>${escapeHtml(record.solusi)}</td>
+              <td>
+                ${record.lampiran_tanda_terima ? `<button type="button" class="btn btn-secondary btn-sm" data-download-service-pdf="${escapeHtml(record.lampiran_tanda_terima)}" data-download-filename="Tanda-Terima-${record.id}.pdf">Tanda Terima</button>` : ''}
+                ${record.lampiran_invoice ? `<button type="button" class="btn btn-secondary btn-sm" data-download-service-pdf="${escapeHtml(record.lampiran_invoice)}" data-download-filename="Invoice-${record.id}.pdf">Invoice</button>` : ''}
+                ${!record.lampiran_tanda_terima && !record.lampiran_invoice ? '<span class="muted-text">-</span>' : ''}
+              </td>
+              <td>${escapeHtml(formatDate(record.created_at))}</td>
+              <td class="action-cell">
+                <button type="button" class="btn btn-secondary btn-sm" data-edit-service-history="${record.id}">Edit</button>
+                <button type="button" class="btn btn-danger btn-sm" data-delete-service-history="${record.id}">Hapus</button>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function openServiceHistoryModal(record = null) {
+    const memberSelect = $('service-history-member');
+    const members = state.members.filter((member) => member.role === 'member');
+    memberSelect.innerHTML = [
+      '<option value="">Pilih member</option>',
+      ...members.map((member) =>
+        `<option value="${member.id}">${escapeHtml(member.nama_lengkap)} — ${escapeHtml(member.email)}</option>`
+      ),
+    ].join('');
+
+    state.editingServiceHistoryId = record ? record.id : null;
+    $('service-history-modal-title').textContent = record ? 'Edit Riwayat Service' : 'Tambah Riwayat Service';
+    $('service-history-save-btn').textContent = record ? 'Simpan Perubahan' : 'Simpan Riwayat';
+    $('service-history-form').reset();
+    showAlert('service-history-form-error', '');
+    $('service-history-receipt-current').innerHTML = record?.lampiran_tanda_terima
+      ? `<button type="button" class="btn btn-secondary btn-sm" data-download-service-pdf="${escapeHtml(record.lampiran_tanda_terima)}" data-download-filename="Tanda-Terima-${record.id}.pdf">Unduh lampiran saat ini</button>`
+      : '';
+    $('service-history-invoice-current').innerHTML = record?.lampiran_invoice
+      ? `<button type="button" class="btn btn-secondary btn-sm" data-download-service-pdf="${escapeHtml(record.lampiran_invoice)}" data-download-filename="Invoice-${record.id}.pdf">Unduh lampiran saat ini</button>`
+      : '';
+    $('service-history-receipt-remove-wrap').classList.toggle('hidden', !record?.lampiran_tanda_terima);
+    $('service-history-invoice-remove-wrap').classList.toggle('hidden', !record?.lampiran_invoice);
+    $('service-history-receipt').value = '';
+    $('service-history-invoice').value = '';
+    if (record) {
+      memberSelect.value = String(record.member_id);
+      $('service-history-brand').value = record.merk_laptop || '';
+      $('service-history-specs').value = record.spesifikasi || '';
+      $('service-history-complaint').value = record.keluhan_pelanggan || '';
+      $('service-history-solution').value = record.solusi || '';
+    }
+    $('service-history-modal').classList.remove('hidden');
+  }
+
+  async function handleServiceHistorySubmit(event) {
+    event.preventDefault();
+    showAlert('service-history-form-error', '');
+
+    const receipt = $('service-history-receipt').files[0];
+    const invoice = $('service-history-invoice').files[0];
+    for (const file of [receipt, invoice].filter(Boolean)) {
+      if (file.size > 10 * 1024 * 1024) {
+        showAlert('service-history-form-error', `${file.name} melebihi batas ukuran 10 MB.`);
+        return;
+      }
+    }
+
+    const formData = new FormData();
+    formData.append('member_id', $('service-history-member').value);
+    formData.append('merk_laptop', $('service-history-brand').value.trim());
+    formData.append('spesifikasi', $('service-history-specs').value.trim());
+    formData.append('keluhan_pelanggan', $('service-history-complaint').value.trim());
+    formData.append('solusi', $('service-history-solution').value.trim());
+    if (receipt) formData.append('tanda_terima', receipt);
+    if (invoice) formData.append('invoice', invoice);
+    if ($('service-history-receipt-remove').checked) formData.append('remove_tanda_terima', 'true');
+    if ($('service-history-invoice-remove').checked) formData.append('remove_invoice', 'true');
+
+    const id = state.editingServiceHistoryId;
+    const button = $('service-history-save-btn');
+    const previousText = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Menyimpan...';
+    try {
+      const result = await apiRequest(id ? `/service-history/${id}` : '/service-history', {
+        method: id ? 'PUT' : 'POST',
+        body: formData,
+      });
+      closeModal('service-history-modal');
+      showToast(result.message || 'Riwayat service berhasil disimpan.', 'success');
+      if (result.warning) showToast(result.warning, 'error');
+      await loadServiceHistory();
+    } catch (err) {
+      showAlert('service-history-form-error', err.message || 'Gagal menyimpan riwayat service.');
+    } finally {
+      button.disabled = false;
+      button.textContent = previousText;
+    }
+  }
+
+  async function downloadServicePdf(url, filename) {
+    const safePath = safeUrl(url);
+    if (!safePath || !safePath.startsWith('/uploads/service-history/')) {
+      showToast('Alamat lampiran tidak valid.', 'error');
+      return;
+    }
+    try {
+      const response = await fetch(safePath, {
+        headers: { Authorization: `Bearer ${state.token}` },
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.message || 'Gagal mengunduh lampiran.');
+      }
+      const blobUrl = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename || 'lampiran-service.pdf';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    } catch (err) {
+      showToast(err.message || 'Gagal mengunduh lampiran.', 'error');
+    }
+  }
+
+  function confirmDeleteServiceHistory(id) {
+    const record = state.serviceHistories.find((item) => item.id === id);
+    if (!record) return;
+    openConfirm({
+      title: 'Hapus Riwayat Service?',
+      message: `Riwayat servis ${record.merk_laptop} milik ${record.nama_member} beserta lampirannya akan dihapus.`,
+      okText: 'Ya, Hapus',
+      onConfirm: async () => {
+        try {
+          const result = await apiRequest(`/service-history/${id}`, { method: 'DELETE' });
+          showToast(result.message || 'Riwayat service berhasil dihapus.', 'success');
+          if (result.warning) showToast(result.warning, 'error');
+          await loadServiceHistory();
+        } catch (err) {
+          showToast(err.message || 'Gagal menghapus riwayat service.', 'error');
         }
       },
     });
@@ -1089,7 +1508,8 @@
     const st = KONSULTASI_STATUS_META[post.status] || { label: post.status, badge: 'badge-slate' };
     const nextStatus = post.status === 'terbuka' ? 'selesai' : 'terbuka';
     const toggleLabel = post.status === 'terbuka' ? 'Tandai Selesai' : 'Buka Kembali';
-    const attachUrl = safeUrl(post.foto_url);
+    const attachUrl = safeKonsultasiImageUrl(post.foto_url);
+    const attachIsPrivate = attachUrl.startsWith('/uploads/konsultasi/');
     const komentar = post.komentar || [];
 
     container.className = '';
@@ -1115,7 +1535,7 @@
         <p class="forum-question-text">${escapeHtml(post.isi_pertanyaan)}</p>
         ${
           attachUrl
-            ? `<img src="${escapeHtml(attachUrl)}" alt="Lampiran konsultasi" class="forum-attachment" id="konsultasi-attach-img" />`
+            ? `<img ${attachIsPrivate ? `data-private-src="${escapeHtml(attachUrl)}"` : `src="${escapeHtml(attachUrl)}"`} alt="Lampiran konsultasi" class="forum-attachment" id="konsultasi-attach-img" />`
             : ''
         }
 
@@ -1125,8 +1545,10 @@
             komentar.length === 0
               ? '<p class="muted-text">Belum ada balasan. Kirim jawaban pertama sebagai Admin.</p>'
               : komentar
-                  .map(
-                    (k) => `
+                  .map((k) => {
+                    const commentImageUrl = safeKonsultasiImageUrl(k.foto_url);
+                    const commentImageIsPrivate = commentImageUrl.startsWith('/uploads/konsultasi/');
+                    return `
                       <div class="comment-bubble ${k.role === 'admin' ? 'is-admin' : ''}">
                         <div class="comment-meta">
                           <strong>${escapeHtml(k.nama_lengkap)}</strong>
@@ -1137,25 +1559,73 @@
                           }
                           <span class="muted-text" style="margin-left:auto;">${escapeHtml(formatDate(k.created_at))}</span>
                         </div>
-                        <p class="comment-text">${escapeHtml(k.isi_komentar)}</p>
+                        ${k.isi_komentar ? `<p class="comment-text">${escapeHtml(k.isi_komentar)}</p>` : ''}
+                        ${
+                          commentImageUrl
+                            ? `<img ${commentImageIsPrivate ? `data-private-src="${escapeHtml(commentImageUrl)}"` : `src="${escapeHtml(commentImageUrl)}"`} alt="Foto lampiran balasan" class="comment-attachment" data-comment-image="${escapeHtml(commentImageUrl)}" />`
+                            : ''
+                        }
                       </div>
-                    `
-                  )
+                    `;
+                  })
                   .join('')
           }
         </div>
       </div>
 
       <form id="reply-form" class="reply-form">
-        <textarea id="reply-input" placeholder="Tulis balasan sebagai Admin SkomLaptop..." required></textarea>
+        <div class="reply-input-group">
+          <textarea id="reply-input" placeholder="Tulis balasan sebagai Admin SkomLaptop..."></textarea>
+          <div class="reply-photo-row">
+            <label for="reply-photo-input" class="btn btn-secondary btn-sm">Lampirkan Foto</label>
+            <input id="reply-photo-input" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+            <span id="reply-photo-name" class="muted-text">Opsional • maks. 5 MB</span>
+            <button type="button" id="reply-photo-remove-btn" class="btn-link btn-link-danger hidden">Hapus</button>
+          </div>
+        </div>
         <button type="submit" id="reply-submit-btn" class="btn btn-primary">Kirim</button>
       </form>
     `;
 
+    container.querySelectorAll('[data-private-src]').forEach((image) => {
+      loadPrivateKonsultasiImage(image).catch(() => {
+        image.remove();
+        showToast('Foto konsultasi tidak dapat dimuat.', 'error');
+      });
+    });
+
     const attachImg = $('konsultasi-attach-img');
     if (attachImg && attachUrl) {
-      attachImg.addEventListener('click', () => openLightbox([attachUrl], 0, post.judul));
+      attachImg.addEventListener('click', () => {
+        const imageUrl = attachImg.dataset.objectUrl || attachImg.src;
+        if (imageUrl) openLightbox([imageUrl], 0, post.judul);
+      });
     }
+    container.querySelectorAll('[data-comment-image]').forEach((image) => {
+      image.addEventListener('click', () => {
+        const imageUrl = image.dataset.objectUrl || image.src;
+        if (imageUrl) openLightbox([imageUrl], 0, 'Foto Lampiran Balasan');
+      });
+    });
+
+    const replyPhotoInput = $('reply-photo-input');
+    replyPhotoInput.addEventListener('change', () => {
+      const file = replyPhotoInput.files[0];
+      if (file && file.size > MAX_FILE_SIZE) {
+        replyPhotoInput.value = '';
+        showToast('Ukuran foto maksimal 5 MB.', 'error');
+      }
+      const selectedFile = replyPhotoInput.files[0];
+      $('reply-photo-name').textContent = selectedFile
+        ? selectedFile.name
+        : 'Opsional • maks. 5 MB';
+      $('reply-photo-remove-btn').classList.toggle('hidden', !selectedFile);
+    });
+    $('reply-photo-remove-btn').addEventListener('click', () => {
+      replyPhotoInput.value = '';
+      $('reply-photo-name').textContent = 'Opsional • maks. 5 MB';
+      $('reply-photo-remove-btn').classList.add('hidden');
+    });
 
     $('toggle-konsultasi-status-btn').addEventListener('click', async () => {
       try {
@@ -1176,15 +1646,18 @@
     $('reply-form').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const text = $('reply-input').value.trim();
-      if (!text) return;
+      const photo = replyPhotoInput.files[0];
+      if (!text && !photo) return;
       const btn = $('reply-submit-btn');
       btn.disabled = true;
       btn.textContent = 'Mengirim...';
       try {
+        const formData = new FormData();
+        formData.append('isi_komentar', text);
+        if (photo) formData.append('foto', photo);
         await apiRequest(`/konsultasi/${post.id}/komentar`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ isi_komentar: text }),
+          body: formData,
         });
         showToast('Balasan admin berhasil dikirim.', 'success');
         await Promise.all([loadKonsultasiPosts(), loadKonsultasiDetail(post.id)]);
@@ -1358,7 +1831,11 @@
         <tbody>
           ${state.promos.map((item) => `
             <tr>
-              <td><div class="product-cell-name">${escapeHtml(item.nama)}</div><div class="product-cell-desc">${escapeHtml(item.deskripsi || '')}</div></td>
+              <td>
+                <div class="product-cell-name">${escapeHtml(item.nama)}</div>
+                <div class="product-cell-desc">${escapeHtml(item.deskripsi || '')}</div>
+                ${item.ketentuan ? `<div class="product-cell-desc"><strong>Ketentuan:</strong> ${escapeHtml(item.ketentuan)}</div>` : ''}
+              </td>
               <td>${escapeHtml(item.diskon_persen > 0 ? `${item.diskon_persen}%` : formatRupiah(item.diskon_nominal))}</td>
               <td class="muted-text">${item.mulai_pada ? escapeHtml(formatDate(item.mulai_pada)) : 'Tanpa mulai'}<br>${item.berakhir_pada ? escapeHtml(formatDate(item.berakhir_pada)) : 'Tanpa berakhir'}</td>
               <td><span class="badge ${item.aktif ? 'badge-emerald' : 'badge-slate'}">${item.aktif ? 'Aktif' : 'Tidak Aktif'}</span></td>
@@ -1384,6 +1861,7 @@
     $('promo-save-btn').textContent = promo ? 'Simpan Perubahan' : 'Simpan Promo';
     $('promo-name').value = promo?.nama || '';
     $('promo-description').value = promo?.deskripsi || '';
+    $('promo-terms').value = promo?.ketentuan || '';
     $('promo-percent').value = String(promo?.diskon_persen || 0);
     $('promo-amount').value = String(promo?.diskon_nominal || 0);
     $('promo-start').value = toDatetimeLocal(promo?.mulai_pada);
@@ -1404,6 +1882,7 @@
     const formData = new FormData();
     formData.append('nama', nama);
     formData.append('deskripsi', $('promo-description').value.trim());
+    formData.append('ketentuan', $('promo-terms').value.trim());
     formData.append('diskon_persen', $('promo-percent').value || '0');
     formData.append('diskon_nominal', $('promo-amount').value || '0');
     if ($('promo-start').value) formData.append('mulai_pada', $('promo-start').value.replace('T', ' ') + ':00');
@@ -1439,6 +1918,296 @@
         await apiRequest(`/promos/${id}`, { method: 'DELETE' });
         showToast('Promo berhasil dihapus.', 'success');
         await loadPromos();
+      },
+    });
+  }
+
+  // ---------- CATEGORIES ----------
+  function renderCategoriesTable() {
+    const wrap = $('categories-table-wrap');
+    if (!wrap) return;
+    if (!state.categories.length) {
+      wrap.innerHTML = '<div class="empty-state"><div class="empty-icon">▦</div>Belum ada kategori.</div>';
+      return;
+    }
+    wrap.innerHTML = `
+      <table>
+        <thead><tr><th>Kategori</th><th>Status</th><th>Aksi</th></tr></thead>
+        <tbody>
+          ${state.categories.map((item) => `
+            <tr>
+              <td><strong>${escapeHtml(item.nama)}</strong></td>
+              <td><span class="badge ${item.aktif ? 'badge-emerald' : 'badge-slate'}">${item.aktif ? 'Aktif' : 'Tidak Aktif'}</span></td>
+              <td>
+                <div class="actions-cell">
+                  <button type="button" class="btn btn-secondary btn-xs" data-edit-category="${item.id}">Edit</button>
+                  <button type="button" class="btn btn-danger-soft btn-xs" data-delete-category="${item.id}">Hapus</button>
+                </div>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function openCategoryModal(category = null) {
+    state.editingCategoryId = category?.id || null;
+    $('category-modal-title').textContent = category ? 'Edit Kategori' : 'Tambah Kategori';
+    $('category-save-btn').textContent = category ? 'Simpan Perubahan' : 'Simpan Kategori';
+    $('category-name').value = category?.nama || '';
+    $('category-active').value = String(category?.aktif ?? 1);
+    showAlert('category-form-error', '');
+    $('category-modal').classList.remove('hidden');
+  }
+
+  async function handleCategorySubmit(e) {
+    e.preventDefault();
+    const nama = $('category-name').value.trim();
+    if (!nama) {
+      showAlert('category-form-error', 'Nama kategori wajib diisi.');
+      return;
+    }
+    const isEdit = state.editingCategoryId !== null;
+    const btn = $('category-save-btn');
+    btn.disabled = true;
+    try {
+      await apiRequest(isEdit ? `/categories/${state.editingCategoryId}` : '/categories', {
+        method: isEdit ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nama,
+          aktif: Number($('category-active').value),
+        }),
+      });
+      closeModal('category-modal');
+      showToast(isEdit ? 'Kategori berhasil diperbarui.' : 'Kategori berhasil ditambahkan.', 'success');
+      await Promise.all([loadCategories(), loadAllProductsStats(), loadProducts()]);
+      renderCategoryOptions();
+      renderDashboard();
+    } catch (err) {
+      showAlert('category-form-error', err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = isEdit ? 'Simpan Perubahan' : 'Simpan Kategori';
+    }
+  }
+
+  function confirmDeleteCategory(id) {
+    const category = state.categories.find((item) => item.id === id);
+    openConfirm({
+      title: 'Hapus Kategori?',
+      message: `Kategori "${category?.nama || ''}" akan dihapus. Produk dalam kategori ini dipindahkan ke Aksesoris.`,
+      okText: 'Ya, Hapus',
+      onConfirm: async () => {
+        await apiRequest(`/categories/${id}`, { method: 'DELETE' });
+        showToast('Kategori berhasil dihapus.', 'success');
+        await Promise.all([loadCategories(), loadAllProductsStats(), loadProducts()]);
+        renderCategoryOptions();
+        renderDashboard();
+      },
+    });
+  }
+
+  // ---------- MEMBERS ----------
+  function renderMembersTable() {
+    const wrap = $('members-table-wrap');
+    if (!state.members.length) {
+      wrap.innerHTML = '<div class="empty-state"><div class="empty-icon">👥</div>Belum ada akun member.</div>';
+      return;
+    }
+    wrap.innerHTML = `
+      <table>
+        <thead><tr><th>Member</th><th>Status Akun</th><th>Verifikasi</th><th>Terdaftar</th><th>Aksi</th></tr></thead>
+        <tbody>
+          ${state.members.map((item) => `
+            <tr>
+              <td>
+                <div><strong>${escapeHtml(item.nama_lengkap)}</strong></div>
+                <div class="muted-text">${escapeHtml(item.email)}</div>
+                <div class="muted-text">${escapeHtml(item.no_whatsapp)}</div>
+              </td>
+              <td><span class="badge ${item.is_active ? 'badge-emerald' : (item.admin_disabled_at ? 'badge-rose' : 'badge-amber')}">${item.is_active ? 'Aktif' : (item.admin_disabled_at ? 'Dinonaktifkan Admin' : 'Menunggu Verifikasi')}</span></td>
+              <td><span class="badge ${item.email_verified_at ? 'badge-emerald' : 'badge-amber'}">Email ${item.email_verified_at ? 'Terkonfirmasi' : 'Belum'}</span></td>
+              <td class="muted-text">${escapeHtml(formatDate(item.created_at))}</td>
+              <td>
+                <div class="actions-cell">
+                  <button type="button" class="btn btn-secondary btn-xs" data-edit-member="${item.id}">Edit</button>
+                  <button type="button" class="btn btn-danger-soft btn-xs" data-delete-member="${item.id}">Hapus</button>
+                </div>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function renderAdminAccounts() {
+    const wrap = $('admins-table-wrap');
+    if (!state.admins.length) {
+      wrap.innerHTML = '<div class="empty-state"><div class="empty-icon">🛡️</div>Belum ada akun admin.</div>';
+      return;
+    }
+    wrap.innerHTML = `
+      <table>
+        <thead><tr><th>Admin</th><th>Nomor WhatsApp</th><th>Terdaftar</th></tr></thead>
+        <tbody>
+          ${state.admins.map((item) => `
+            <tr>
+              <td>
+                <div><strong>${escapeHtml(item.nama_lengkap)}</strong></div>
+                <div class="muted-text">${escapeHtml(item.email)}</div>
+              </td>
+              <td>${escapeHtml(item.no_whatsapp)}</td>
+              <td class="muted-text">${escapeHtml(formatDate(item.created_at))}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function openAdminModal() {
+    $('admin-form').reset();
+    showAlert('admin-form-error', '');
+    $('admin-modal').classList.remove('hidden');
+  }
+
+  async function handleAdminSubmit(e) {
+    e.preventDefault();
+    const payload = {
+      nama_lengkap: $('admin-new-name').value.trim(),
+      email: $('admin-new-email').value.trim().toLowerCase(),
+      no_whatsapp: $('admin-new-whatsapp').value.trim(),
+      password: $('admin-new-password').value,
+    };
+    if (!payload.nama_lengkap || !payload.email || !payload.no_whatsapp || !payload.password) {
+      showAlert('admin-form-error', 'Lengkapi semua kolom yang wajib diisi.');
+      return;
+    }
+
+    const btn = $('admin-save-btn');
+    btn.disabled = true;
+    try {
+      const res = await apiRequest('/users/admins', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      closeModal('admin-modal');
+      await loadAdmins();
+      showToast(res.message, 'success');
+    } catch (err) {
+      showAlert('admin-form-error', err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function handleAdminPasswordSubmit(e) {
+    e.preventDefault();
+    showAlert('admin-password-error', '');
+    const current_password = $('admin-current-password').value;
+    const new_password = $('admin-new-password-change').value;
+    const confirm_password = $('admin-confirm-password').value;
+    if (new_password !== confirm_password) {
+      showAlert('admin-password-error', 'Konfirmasi password baru tidak cocok.');
+      return;
+    }
+    if (current_password === new_password) {
+      showAlert('admin-password-error', 'Password baru harus berbeda dari password saat ini.');
+      return;
+    }
+
+    const btn = $('admin-password-save-btn');
+    btn.disabled = true;
+    try {
+      const res = await apiRequest('/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ current_password, new_password, confirm_password }),
+      });
+      closeModal('admin-password-modal');
+      $('admin-password-form').reset();
+      showToast(res.message, 'success');
+    } catch (err) {
+      showAlert('admin-password-error', err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function openMemberModal(member = null) {
+    state.editingMemberId = member?.id || null;
+    $('member-modal-title').textContent = member ? 'Edit Member' : 'Tambah Member';
+    $('member-save-btn').textContent = member ? 'Simpan Perubahan' : 'Simpan Member';
+    $('member-name').value = member?.nama_lengkap || '';
+    $('member-email').value = member?.email || '';
+    $('member-whatsapp').value = member?.no_whatsapp || '';
+    $('member-password').value = '';
+    $('member-password').required = !member;
+    $('member-password-field').classList.toggle('hidden', Boolean(member));
+    $('member-active').value = String(member?.is_active ?? 0);
+    showAlert('member-form-error', '');
+    $('member-modal').classList.remove('hidden');
+  }
+
+  async function handleMemberSubmit(e) {
+    e.preventDefault();
+    const nama_lengkap = $('member-name').value.trim();
+    const email = $('member-email').value.trim().toLowerCase();
+    const no_whatsapp = $('member-whatsapp').value.trim();
+    const isEdit = state.editingMemberId !== null;
+    const member = isEdit ? state.members.find((item) => item.id === state.editingMemberId) : null;
+    if (!nama_lengkap || !email || !no_whatsapp || (!isEdit && !$('member-password').value)) {
+      showAlert('member-form-error', 'Lengkapi semua kolom yang wajib diisi.');
+      return;
+    }
+    const emailChanged = Boolean(member && email !== member.email);
+    const payload = { nama_lengkap, email, no_whatsapp };
+    if (isEdit) {
+      payload.is_active = emailChanged ? 0 : Number($('member-active').value);
+    } else {
+      payload.password = $('member-password').value;
+    }
+
+    const btn = $('member-save-btn');
+    btn.disabled = true;
+    try {
+      const res = await apiRequest(
+        isEdit ? `/users/${state.editingMemberId}` : '/users',
+        {
+          method: isEdit ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
+      closeModal('member-modal');
+      await loadMembers();
+      const deliveryErrors = Object.values(res.delivery?.errors || {}).filter(Boolean);
+      showToast(
+        [res.message, ...deliveryErrors].join(' '),
+        res.delivery && !res.delivery.email ? 'error' : 'success'
+      );
+    } catch (err) {
+      showAlert('member-form-error', err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = isEdit ? 'Simpan Perubahan' : 'Simpan Member';
+    }
+  }
+
+  function confirmDeleteMember(id) {
+    const member = state.members.find((item) => item.id === id);
+    openConfirm({
+      title: 'Nonaktifkan Member?',
+      message: `Akun "${member?.nama_lengkap || ''}" akan dihapus dari daftar aktif. Riwayat transaksi akan tetap tersimpan.`,
+      okText: 'Nonaktifkan',
+      onConfirm: async () => {
+        await apiRequest(`/users/${id}`, { method: 'DELETE' });
+        showToast('Member dinonaktifkan. Riwayat transaksi tetap tersimpan.', 'success');
+        await loadMembers();
       },
     });
   }
@@ -1557,6 +2326,12 @@
       showLogin();
       showToast('Anda telah keluar dari portal admin.', 'info');
     });
+    $('change-admin-password-btn').addEventListener('click', () => {
+      $('admin-password-form').reset();
+      showAlert('admin-password-error', '');
+      $('admin-password-modal').classList.remove('hidden');
+    });
+    $('admin-password-form').addEventListener('submit', handleAdminPasswordSubmit);
 
     // Sidebar & navigation
     document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -1586,6 +2361,8 @@
       openProductModal(null);
     });
     $('products-add-btn').addEventListener('click', () => openProductModal(null));
+    $('service-history-add-btn').addEventListener('click', () => openServiceHistoryModal());
+    $('service-history-form').addEventListener('submit', handleServiceHistorySubmit);
 
     $('article-add-btn').addEventListener('click', () => openArticleModal(null));
     $('article-form').addEventListener('submit', handleArticleSubmit);
@@ -1600,6 +2377,58 @@
     });
     $('promo-add-btn').addEventListener('click', () => openPromoModal(null));
     $('promo-form').addEventListener('submit', handlePromoSubmit);
+    $('category-add-btn').addEventListener('click', () => openCategoryModal(null));
+    $('category-form').addEventListener('submit', handleCategorySubmit);
+    $('member-add-btn').addEventListener('click', () => openMemberModal(null));
+    $('member-form').addEventListener('submit', handleMemberSubmit);
+    $('admin-add-btn').addEventListener('click', openAdminModal);
+    $('admin-form').addEventListener('submit', handleAdminSubmit);
+    $('store-profile-form').addEventListener('submit', handleStoreProfileSubmit);
+    $('store-profile-photo-input').addEventListener('change', (event) => {
+      addStoreProfilePhotos(event.target.files);
+      event.target.value = '';
+    });
+    $('store-profile-photos').addEventListener('change', (event) => {
+      const radio = event.target.closest('[data-store-primary]');
+      if (!radio) return;
+      const selectedIndex = Number(radio.dataset.storePrimary);
+      state.storeProfilePhotos.forEach((photo, index) => {
+        photo.isPrimary = index === selectedIndex;
+      });
+      renderStoreProfilePhotos();
+    });
+    $('store-profile-photos').addEventListener('click', (event) => {
+      const removeButton = event.target.closest('[data-remove-store-photo]');
+      if (!removeButton) return;
+      const index = Number(removeButton.dataset.removeStorePhoto);
+      const [removed] = state.storeProfilePhotos.splice(index, 1);
+      if (removed?.kind === 'new' && removed.preview) URL.revokeObjectURL(removed.preview);
+      if (state.storeProfilePhotos.length && !state.storeProfilePhotos.some((photo) => photo.isPrimary)) {
+        state.storeProfilePhotos[0].isPrimary = true;
+      }
+      renderStoreProfilePhotos();
+    });
+    $('store-profile-add-certification').addEventListener('click', () => {
+      if (state.storeProfileCertifications.length >= 30) {
+        showToast('Maksimal 30 sertifikasi.', 'error');
+        return;
+      }
+      state.storeProfileCertifications.push({ nama: '', deskripsi: '' });
+      renderStoreProfileCertifications();
+    });
+    $('store-profile-certifications').addEventListener('input', (event) => {
+      const field = event.target.dataset.certificationField;
+      const row = event.target.closest('[data-store-certification]');
+      if (!field || !row) return;
+      const certification = state.storeProfileCertifications[Number(row.dataset.storeCertification)];
+      if (certification) certification[field] = event.target.value;
+    });
+    $('store-profile-certifications').addEventListener('click', (event) => {
+      const removeButton = event.target.closest('[data-remove-store-certification]');
+      if (!removeButton) return;
+      state.storeProfileCertifications.splice(Number(removeButton.dataset.removeStoreCertification), 1);
+      renderStoreProfileCertifications();
+    });
 
     // Product filters
     $('product-search').addEventListener('input', (e) => {
@@ -1725,11 +2554,34 @@
         if (!$('confirm-modal').classList.contains('hidden')) closeConfirm();
         else if (!$('product-modal').classList.contains('hidden')) closeModal('product-modal');
         else if (!$('order-modal').classList.contains('hidden')) closeModal('order-modal');
+        else if (!$('service-history-modal').classList.contains('hidden')) closeModal('service-history-modal');
+        else if (!$('member-modal').classList.contains('hidden')) closeModal('member-modal');
+        else if (!$('admin-modal').classList.contains('hidden')) closeModal('admin-modal');
+        else if (!$('admin-password-modal').classList.contains('hidden')) closeModal('admin-password-modal');
       }
     });
 
     // Global delegated clicks
     document.addEventListener('click', (e) => {
+      const servicePdfBtn = e.target.closest('[data-download-service-pdf]');
+      if (servicePdfBtn) {
+        downloadServicePdf(servicePdfBtn.dataset.downloadServicePdf, servicePdfBtn.dataset.downloadFilename);
+        return;
+      }
+
+      const editServiceHistoryBtn = e.target.closest('[data-edit-service-history]');
+      if (editServiceHistoryBtn) {
+        const record = state.serviceHistories.find((item) => item.id === Number(editServiceHistoryBtn.dataset.editServiceHistory));
+        if (record) openServiceHistoryModal(record);
+        return;
+      }
+
+      const deleteServiceHistoryBtn = e.target.closest('[data-delete-service-history]');
+      if (deleteServiceHistoryBtn) {
+        confirmDeleteServiceHistory(Number(deleteServiceHistoryBtn.dataset.deleteServiceHistory));
+        return;
+      }
+
       const previewProdBtn = e.target.closest('[data-preview-product]');
       if (previewProdBtn) {
         const id = Number(previewProdBtn.dataset.previewProduct);
@@ -1868,6 +2720,32 @@
       const deletePromoBtn = e.target.closest('[data-delete-promo]');
       if (deletePromoBtn) {
         confirmDeletePromo(Number(deletePromoBtn.dataset.deletePromo));
+        return;
+      }
+
+      const editCategoryBtn = e.target.closest('[data-edit-category]');
+      if (editCategoryBtn) {
+        const category = state.categories.find((item) => item.id === Number(editCategoryBtn.dataset.editCategory));
+        if (category) openCategoryModal(category);
+        return;
+      }
+
+      const deleteCategoryBtn = e.target.closest('[data-delete-category]');
+      if (deleteCategoryBtn) {
+        confirmDeleteCategory(Number(deleteCategoryBtn.dataset.deleteCategory));
+        return;
+      }
+
+      const editMemberBtn = e.target.closest('[data-edit-member]');
+      if (editMemberBtn) {
+        const member = state.members.find((item) => item.id === Number(editMemberBtn.dataset.editMember));
+        if (member) openMemberModal(member);
+        return;
+      }
+
+      const deleteMemberBtn = e.target.closest('[data-delete-member]');
+      if (deleteMemberBtn) {
+        confirmDeleteMember(Number(deleteMemberBtn.dataset.deleteMember));
         return;
       }
 

@@ -57,6 +57,39 @@ function createImageUploader(subfolder, filePrefix) {
   });
 }
 
+function createPdfUploader(subfolder, filePrefix) {
+  const targetDir = path.join(UPLOAD_ROOT, subfolder);
+  ensureDir(targetDir);
+
+  const storage = multer.diskStorage({
+    destination: (_req, _file, cb) => {
+      ensureDir(targetDir);
+      cb(null, targetDir);
+    },
+    filename: (_req, _file, cb) => {
+      const unique = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+      cb(null, `${filePrefix}-${unique}.pdf`);
+    },
+  });
+
+  return multer({
+    storage,
+    fileFilter: (_req, file, cb) => {
+      const extension = path.extname(file.originalname || '').toLowerCase();
+      const mimeType = String(file.mimetype || '').toLowerCase();
+      if (extension === '.pdf' && ['application/pdf', 'application/octet-stream'].includes(mimeType)) {
+        return cb(null, true);
+      }
+      const err = new Error('Lampiran harus berupa file PDF.');
+      err.statusCode = 400;
+      return cb(err, false);
+    },
+    limits: {
+      fileSize: 10 * 1024 * 1024,
+    },
+  });
+}
+
 const MAX_PRODUCT_IMAGES = 10;
 
 const uploadProductImage = createImageUploader('products', 'product');
@@ -64,6 +97,9 @@ const uploadBuktiTransfer = createImageUploader('bukti-transfer', 'bukti');
 const uploadKonsultasiImage = createImageUploader('konsultasi', 'konsultasi');
 const uploadArticleImage = createImageUploader('articles', 'article');
 const uploadPromoImage = createImageUploader('promos', 'promo');
+const uploadStoreProfileImage = createImageUploader('store-profile', 'store');
+const uploadUserProfileImage = createImageUploader('profile-photos', 'profile');
+const uploadServiceHistoryPdfs = createPdfUploader('service-history', 'service');
 
 function getPublicUploadPath(subfolder, filename) {
   return `/uploads/${subfolder}/${filename}`;
@@ -88,6 +124,9 @@ module.exports = {
   uploadKonsultasiImage,
   uploadArticleImage,
   uploadPromoImage,
+  uploadStoreProfileImage,
+  uploadUserProfileImage,
+  uploadServiceHistoryPdfs,
   getPublicUploadPath,
   removeUploadedFiles,
 };

@@ -20,7 +20,7 @@ function errorHandler(err, _req, res, _next) {
     if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') {
       return res.status(400).json({
         success: false,
-        message: 'Jumlah foto melebihi batas maksimal (10 foto per produk).',
+        message: 'Jumlah foto yang diunggah melebihi batas maksimal.',
       });
     }
     return res.status(400).json({

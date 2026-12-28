@@ -34,6 +34,14 @@ export default function RootLayout() {
               options={{ title: 'Detail Produk', headerBackTitle: 'Kembali' }}
             />
             <Stack.Screen
+              name="artikel/[id]"
+              options={{ title: 'Detail Artikel', headerBackTitle: 'Artikel' }}
+            />
+            <Stack.Screen
+              name="store-profile"
+              options={{ title: 'Profil Toko', headerBackTitle: 'Katalog' }}
+            />
+            <Stack.Screen
               name="checkout-success/[id]"
               options={{ title: 'Instruksi Transfer', headerBackTitle: 'Pesanan' }}
             />
