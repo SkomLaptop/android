@@ -9,16 +9,18 @@ import {
   RefreshControl,
   ActivityIndicator,
   Alert,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import api, { getApiErrorMessage } from '../../src/services/api';
+import api, { getApiErrorMessage, resolveImageUrl } from '../../src/services/api';
 import { useCart } from '../../src/context/CartContext';
 import { useAuth } from '../../src/context/AuthContext';
 import { DEFAULT_CATEGORIES } from '../../src/utils/format';
 import { ProductCard } from '../../src/components/ProductCard';
 import { EmptyState } from '../../src/components/EmptyState';
+import { formatRupiah } from '../../src/utils/format';
 
 export default function CatalogScreen() {
   const router = useRouter();
@@ -33,6 +35,7 @@ export default function CatalogScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [promos, setPromos] = useState([]);
 
   const fetchProducts = useCallback(
     async ({ silent = false, search = searchQuery, kategori = selectedCategory, sort = sortBy } = {}) => {
@@ -60,9 +63,19 @@ export default function CatalogScreen() {
     [searchQuery, selectedCategory, sortBy]
   );
 
+  const fetchPromos = useCallback(async () => {
+    try {
+      const res = await api.get('/promos');
+      setPromos(res.data?.data || []);
+    } catch {
+      setPromos([]);
+    }
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       fetchProducts({ silent: products.length > 0 });
+      fetchPromos();
     }, [selectedCategory, sortBy])
   );
 
@@ -219,6 +232,46 @@ export default function CatalogScreen() {
             </View>
           </View>
         </View>
+
+        {promos.length > 0 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}
+            className="bg-slate-100"
+          >
+            {promos.map((promo) => (
+              <View
+                key={promo.id}
+                className="w-72 rounded-2xl border border-amber-200 bg-amber-50 p-3"
+              >
+                {promo.gambar_url ? (
+                  <Image
+                    source={{ uri: resolveImageUrl(promo.gambar_url) }}
+                    className="w-full h-28 rounded-xl mb-2"
+                    resizeMode="cover"
+                  />
+                ) : null}
+                <Text className="text-slate-900 font-extrabold text-sm">{promo.nama}</Text>
+                {promo.diskon_persen > 0 && (
+                  <Text className="text-amber-700 font-bold text-xs mt-1">
+                    Diskon {promo.diskon_persen}% 
+                  </Text>
+                )}
+                {promo.diskon_nominal > 0 && (
+                  <Text className="text-amber-700 font-bold text-xs mt-1">
+                    Potongan {formatRupiah(promo.diskon_nominal)}
+                  </Text>
+                )}
+                {promo.deskripsi ? (
+                  <Text className="text-slate-600 text-xs mt-1" numberOfLines={2}>
+                    {promo.deskripsi}
+                  </Text>
+                ) : null}
+              </View>
+            ))}
+          </ScrollView>
+        )}
 
         {loading ? (
           <View className="flex-1 items-center justify-center">

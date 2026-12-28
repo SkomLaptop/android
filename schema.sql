@@ -20,6 +20,50 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 7. Tabel articles (Artikel Informasi untuk Member)
+CREATE TABLE IF NOT EXISTS articles (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  judul VARCHAR(255) NOT NULL,
+  ringkasan TEXT NULL,
+  isi TEXT NOT NULL,
+  gambar_url VARCHAR(255) NULL,
+  status ENUM('draft', 'published') NOT NULL DEFAULT 'draft',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_articles_status (status),
+  INDEX idx_articles_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 7b. Tabel article_images (Galeri Multi-Foto per Artikel)
+CREATE TABLE IF NOT EXISTS article_images (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  article_id INT NOT NULL,
+  gambar_url VARCHAR(255) NOT NULL,
+  urutan INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_article_images_article (article_id),
+  CONSTRAINT fk_article_images_article
+    FOREIGN KEY (article_id) REFERENCES articles(id)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 8. Tabel promos (Promo dan Diskon untuk Member)
+CREATE TABLE IF NOT EXISTS promos (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  nama VARCHAR(255) NOT NULL,
+  deskripsi TEXT NULL,
+  diskon_persen DECIMAL(5,2) NOT NULL DEFAULT 0,
+  diskon_nominal DECIMAL(12,2) NOT NULL DEFAULT 0,
+  gambar_url VARCHAR(255) NULL,
+  mulai_pada DATETIME NULL,
+  berakhir_pada DATETIME NULL,
+  aktif TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_promos_aktif (aktif),
+  INDEX idx_promos_periode (mulai_pada, berakhir_pada)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 2. Tabel products (Katalog Laptop & Aksesoris)
 CREATE TABLE IF NOT EXISTS products (
   id INT AUTO_INCREMENT PRIMARY KEY,

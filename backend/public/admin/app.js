@@ -5,7 +5,7 @@
   const MAX_PHOTOS = 10;
   const MAX_FILE_SIZE = 5 * 1024 * 1024;
   const ALLOWED_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
-  const DEFAULT_CATEGORIES = ['Gaming', 'Ultrabook', 'Office', 'Workstation', 'Aksesoris'];
+  const DEFAULT_CATEGORIES = ['Gaming', 'Ultrabook', 'Office', 'Workstation', 'Aksesoris', 'Sparepart'];
 
   const ORDER_STATUS_META = {
     menunggu_pembayaran: { label: 'Menunggu Bayar', badge: 'badge-amber' },
@@ -37,6 +37,14 @@
       title: 'Forum Konsultasi',
       subtitle: 'Balas pertanyaan pelanggan dan kelola status diskusi',
     },
+    artikel: {
+      title: 'Manajemen Artikel',
+      subtitle: 'Tambah, edit, publikasikan, dan hapus artikel member',
+    },
+    promo: {
+      title: 'Manajemen Promo',
+      subtitle: 'Kelola promo aktif, diskon, periode, dan gambar',
+    },
   };
 
   const state = {
@@ -56,6 +64,12 @@
     konsultasiFilters: { search: '', status: 'semua' },
     activeKonsultasiId: null,
     activeKonsultasiDetail: null,
+    articles: [],
+    articleFilters: { search: '' },
+    editingArticleId: null,
+    articlePhotos: [],
+    promos: [],
+    editingPromoId: null,
 
     editingProductId: null,
     // Each item: { kind: 'existing', url, preview } | { kind: 'new', file, preview }
@@ -299,6 +313,21 @@
     }
   }
 
+  async function loadArticles() {
+    const params = new URLSearchParams();
+    if (state.articleFilters.search.trim()) params.set('search', state.articleFilters.search.trim());
+    const qs = params.toString();
+    const res = await apiRequest(`/articles/admin/all${qs ? `?${qs}` : ''}`);
+    state.articles = res.data || [];
+    renderArticlesTable();
+  }
+
+  async function loadPromos() {
+    const res = await apiRequest('/promos/admin/all');
+    state.promos = res.data || [];
+    renderPromosTable();
+  }
+
   async function refreshAllData() {
     try {
       await Promise.all([
@@ -306,6 +335,8 @@
         loadProducts(),
         loadOrders(),
         loadKonsultasiPosts(),
+        loadArticles(),
+        loadPromos(),
       ]);
       renderDashboard();
       updateSidebarBadges();
@@ -589,6 +620,13 @@
       cleanupModalObjectUrls();
       state.modalPhotos = [];
       state.editingProductId = null;
+    }
+    if (modalId === 'article-modal') {
+      for (const item of state.articlePhotos) {
+        if (item.kind === 'new' && item.preview) URL.revokeObjectURL(item.preview);
+      }
+      state.articlePhotos = [];
+      state.editingArticleId = null;
     }
   }
 
@@ -1160,6 +1198,251 @@
     });
   }
 
+  // ---------- ARTICLES ----------
+  function renderArticlesTable() {
+    const wrap = $('articles-table-wrap');
+    if (!state.articles.length) {
+      wrap.innerHTML = '<div class="empty-state"><div class="empty-icon">📰</div>Belum ada artikel.</div>';
+      return;
+    }
+    wrap.innerHTML = `
+      <table>
+        <thead><tr><th>Artikel</th><th>Status</th><th>Tanggal</th><th>Aksi</th></tr></thead>
+        <tbody>
+          ${state.articles.map((item) => `
+            <tr>
+              <td>
+                <div class="product-cell-name">${escapeHtml(item.judul)}</div>
+                <div class="product-cell-desc">${escapeHtml(item.ringkasan || '')}</div>
+              </td>
+              <td><span class="badge ${item.status === 'published' ? 'badge-emerald' : 'badge-slate'}">${item.status === 'published' ? 'Dipublikasikan' : 'Draft'}</span></td>
+              <td class="muted-text">${escapeHtml(formatDate(item.created_at))}</td>
+              <td>
+                <div class="actions-cell">
+                  <button type="button" class="btn btn-secondary btn-xs" data-edit-article="${item.id}">Edit</button>
+                  <button type="button" class="btn btn-danger-soft btn-xs" data-delete-article="${item.id}">Hapus</button>
+                </div>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function openArticleModal(article = null) {
+    state.editingArticleId = article?.id || null;
+    $('article-modal-title').textContent = article ? 'Edit Artikel' : 'Tambah Artikel';
+    $('article-save-btn').textContent = article ? 'Simpan Perubahan' : 'Simpan Artikel';
+    $('article-title').value = article?.judul || '';
+    $('article-summary').value = article?.ringkasan || '';
+    $('article-content').value = article?.isi || '';
+    $('article-status').value = article?.status || 'published';
+    $('article-image').value = '';
+    state.articlePhotos = (article?.fotos || (article?.gambar_url ? [article.gambar_url] : [])).map((url) => ({
+      kind: 'existing',
+      url,
+      preview: url,
+    }));
+    renderArticlePhotos();
+    showAlert('article-form-error', '');
+    $('article-modal').classList.remove('hidden');
+  }
+
+  function renderArticlePhotos() {
+    const grid = $('article-photo-preview');
+    if (!grid) return;
+    if (!state.articlePhotos.length) {
+      grid.innerHTML = '';
+      return;
+    }
+    grid.innerHTML = state.articlePhotos.map((item, index) => `
+      <div class="photo-tile ${index === 0 ? 'primary' : ''}">
+        <div class="photo-tile-img-wrap">
+          <img src="${escapeHtml(item.preview)}" alt="Foto artikel ${index + 1}" />
+          <span class="photo-badge">${index === 0 ? 'UTAMA' : `#${index + 1}`}</span>
+          ${item.kind === 'new' ? '<span class="photo-new-tag">Baru</span>' : ''}
+        </div>
+        <button type="button" class="photo-remove-btn" data-remove-article-photo="${index}" title="Hapus foto">×</button>
+      </div>
+    `).join('');
+  }
+
+  function addArticleFiles(fileList) {
+    const files = Array.from(fileList || []);
+    let accepted = 0;
+    for (const file of files) {
+      if (state.articlePhotos.length >= 10) break;
+      if (file.size > 5 * 1024 * 1024) continue;
+      state.articlePhotos.push({
+        kind: 'new',
+        file,
+        preview: URL.createObjectURL(file),
+      });
+      accepted += 1;
+    }
+    if (accepted > 0) showToast(`${accepted} foto artikel ditambahkan.`, 'success');
+    renderArticlePhotos();
+  }
+
+  async function handleArticleSubmit(e) {
+    e.preventDefault();
+    const judul = $('article-title').value.trim();
+    const isi = $('article-content').value.trim();
+    if (!judul || !isi) {
+      showAlert('article-form-error', 'Judul dan isi artikel wajib diisi.');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('judul', judul);
+    formData.append('ringkasan', $('article-summary').value.trim());
+    formData.append('isi', isi);
+    formData.append('status', $('article-status').value);
+    const photoOrder = [];
+    let newIndex = 0;
+    state.articlePhotos.forEach((item) => {
+      if (item.kind === 'existing') {
+        photoOrder.push({ type: 'existing', url: item.url });
+      } else if (item.kind === 'new') {
+        formData.append('fotos', item.file);
+        photoOrder.push({ type: 'new', index: newIndex });
+        newIndex += 1;
+      }
+    });
+    if (state.editingArticleId !== null) {
+      formData.append('photo_order', JSON.stringify(photoOrder));
+    }
+    const isEdit = state.editingArticleId !== null;
+    const btn = $('article-save-btn');
+    btn.disabled = true;
+    try {
+      await apiRequest(isEdit ? `/articles/${state.editingArticleId}` : '/articles', {
+        method: isEdit ? 'PUT' : 'POST',
+        body: formData,
+      });
+      closeModal('article-modal');
+      showToast(isEdit ? 'Artikel berhasil diperbarui.' : 'Artikel berhasil ditambahkan.', 'success');
+      await loadArticles();
+    } catch (err) {
+      showAlert('article-form-error', err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = isEdit ? 'Simpan Perubahan' : 'Simpan Artikel';
+    }
+  }
+
+  function confirmDeleteArticle(id) {
+    const article = state.articles.find((item) => item.id === id);
+    openConfirm({
+      title: 'Hapus Artikel?',
+      message: `Artikel "${article?.judul || ''}" akan dihapus permanen.`,
+      okText: 'Ya, Hapus',
+      onConfirm: async () => {
+        await apiRequest(`/articles/${id}`, { method: 'DELETE' });
+        showToast('Artikel berhasil dihapus.', 'success');
+        await loadArticles();
+      },
+    });
+  }
+
+  // ---------- PROMOS ----------
+  function renderPromosTable() {
+    const wrap = $('promos-table-wrap');
+    if (!state.promos.length) {
+      wrap.innerHTML = '<div class="empty-state"><div class="empty-icon">🏷️</div>Belum ada promo.</div>';
+      return;
+    }
+    wrap.innerHTML = `
+      <table>
+        <thead><tr><th>Promo</th><th>Diskon</th><th>Periode</th><th>Status</th><th>Aksi</th></tr></thead>
+        <tbody>
+          ${state.promos.map((item) => `
+            <tr>
+              <td><div class="product-cell-name">${escapeHtml(item.nama)}</div><div class="product-cell-desc">${escapeHtml(item.deskripsi || '')}</div></td>
+              <td>${escapeHtml(item.diskon_persen > 0 ? `${item.diskon_persen}%` : formatRupiah(item.diskon_nominal))}</td>
+              <td class="muted-text">${item.mulai_pada ? escapeHtml(formatDate(item.mulai_pada)) : 'Tanpa mulai'}<br>${item.berakhir_pada ? escapeHtml(formatDate(item.berakhir_pada)) : 'Tanpa berakhir'}</td>
+              <td><span class="badge ${item.aktif ? 'badge-emerald' : 'badge-slate'}">${item.aktif ? 'Aktif' : 'Tidak Aktif'}</span></td>
+              <td><div class="actions-cell"><button type="button" class="btn btn-secondary btn-xs" data-edit-promo="${item.id}">Edit</button><button type="button" class="btn btn-danger-soft btn-xs" data-delete-promo="${item.id}">Hapus</button></div></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function toDatetimeLocal(value) {
+    if (!value) return '';
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function openPromoModal(promo = null) {
+    state.editingPromoId = promo?.id || null;
+    $('promo-modal-title').textContent = promo ? 'Edit Promo' : 'Tambah Promo';
+    $('promo-save-btn').textContent = promo ? 'Simpan Perubahan' : 'Simpan Promo';
+    $('promo-name').value = promo?.nama || '';
+    $('promo-description').value = promo?.deskripsi || '';
+    $('promo-percent').value = String(promo?.diskon_persen || 0);
+    $('promo-amount').value = String(promo?.diskon_nominal || 0);
+    $('promo-start').value = toDatetimeLocal(promo?.mulai_pada);
+    $('promo-end').value = toDatetimeLocal(promo?.berakhir_pada);
+    $('promo-active').value = String(promo?.aktif ?? 1);
+    $('promo-image').value = '';
+    showAlert('promo-form-error', '');
+    $('promo-modal').classList.remove('hidden');
+  }
+
+  async function handlePromoSubmit(e) {
+    e.preventDefault();
+    const nama = $('promo-name').value.trim();
+    if (!nama) {
+      showAlert('promo-form-error', 'Nama promo wajib diisi.');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('nama', nama);
+    formData.append('deskripsi', $('promo-description').value.trim());
+    formData.append('diskon_persen', $('promo-percent').value || '0');
+    formData.append('diskon_nominal', $('promo-amount').value || '0');
+    if ($('promo-start').value) formData.append('mulai_pada', $('promo-start').value.replace('T', ' ') + ':00');
+    if ($('promo-end').value) formData.append('berakhir_pada', $('promo-end').value.replace('T', ' ') + ':00');
+    formData.append('aktif', $('promo-active').value);
+    if ($('promo-image').files[0]) formData.append('gambar', $('promo-image').files[0]);
+    const isEdit = state.editingPromoId !== null;
+    const btn = $('promo-save-btn');
+    btn.disabled = true;
+    try {
+      await apiRequest(isEdit ? `/promos/${state.editingPromoId}` : '/promos', {
+        method: isEdit ? 'PUT' : 'POST',
+        body: formData,
+      });
+      closeModal('promo-modal');
+      showToast(isEdit ? 'Promo berhasil diperbarui.' : 'Promo berhasil ditambahkan.', 'success');
+      await loadPromos();
+    } catch (err) {
+      showAlert('promo-form-error', err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = isEdit ? 'Simpan Perubahan' : 'Simpan Promo';
+    }
+  }
+
+  function confirmDeletePromo(id) {
+    const promo = state.promos.find((item) => item.id === id);
+    openConfirm({
+      title: 'Hapus Promo?',
+      message: `Promo "${promo?.nama || ''}" akan dihapus permanen.`,
+      okText: 'Ya, Hapus',
+      onConfirm: async () => {
+        await apiRequest(`/promos/${id}`, { method: 'DELETE' });
+        showToast('Promo berhasil dihapus.', 'success');
+        await loadPromos();
+      },
+    });
+  }
+
   // ---------- CONFIRM DIALOG ----------
   function openConfirm({ title, message, okText = 'Ya, Lanjutkan', onConfirm }) {
     $('confirm-modal-title').textContent = title;
@@ -1303,6 +1586,20 @@
       openProductModal(null);
     });
     $('products-add-btn').addEventListener('click', () => openProductModal(null));
+
+    $('article-add-btn').addEventListener('click', () => openArticleModal(null));
+    $('article-form').addEventListener('submit', handleArticleSubmit);
+    $('article-image').addEventListener('change', (e) => {
+      addArticleFiles(e.target.files);
+      e.target.value = '';
+    });
+    $('article-search').addEventListener('input', (e) => {
+      state.articleFilters.search = e.target.value;
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => loadArticles().catch(() => {}), 260);
+    });
+    $('promo-add-btn').addEventListener('click', () => openPromoModal(null));
+    $('promo-form').addEventListener('submit', handlePromoSubmit);
 
     // Product filters
     $('product-search').addEventListener('input', (e) => {
@@ -1536,6 +1833,41 @@
       const openKonsBtn = e.target.closest('[data-open-konsultasi]');
       if (openKonsBtn) {
         loadKonsultasiDetail(Number(openKonsBtn.dataset.openKonsultasi));
+        return;
+      }
+
+      const editArticleBtn = e.target.closest('[data-edit-article]');
+      if (editArticleBtn) {
+        const article = state.articles.find((item) => item.id === Number(editArticleBtn.dataset.editArticle));
+        if (article) openArticleModal(article);
+        return;
+      }
+
+      const deleteArticleBtn = e.target.closest('[data-delete-article]');
+      if (deleteArticleBtn) {
+        confirmDeleteArticle(Number(deleteArticleBtn.dataset.deleteArticle));
+        return;
+      }
+
+      const removeArticlePhotoBtn = e.target.closest('[data-remove-article-photo]');
+      if (removeArticlePhotoBtn) {
+        const index = Number(removeArticlePhotoBtn.dataset.removeArticlePhoto);
+        const [removed] = state.articlePhotos.splice(index, 1);
+        if (removed?.kind === 'new' && removed.preview) URL.revokeObjectURL(removed.preview);
+        renderArticlePhotos();
+        return;
+      }
+
+      const editPromoBtn = e.target.closest('[data-edit-promo]');
+      if (editPromoBtn) {
+        const promo = state.promos.find((item) => item.id === Number(editPromoBtn.dataset.editPromo));
+        if (promo) openPromoModal(promo);
+        return;
+      }
+
+      const deletePromoBtn = e.target.closest('[data-delete-promo]');
+      if (deletePromoBtn) {
+        confirmDeletePromo(Number(deletePromoBtn.dataset.deletePromo));
         return;
       }
 

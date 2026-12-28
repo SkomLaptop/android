@@ -96,6 +96,25 @@ Tekan `a` untuk membuka di Android Emulator atau scan QR code dengan aplikasi **
 > - Di **Android Emulator**, URL default sudah otomatis `http://10.0.2.2:5000`.
 > - Di **HP fisik (Wi-Fi yang sama)**, buka tab **Member -> Server REST API -> Ubah**, lalu isi IP LAN komputer Anda, contoh: `http://192.168.1.10:5000`.
 
+## 3A. Setup & Menjalankan Portal Admin Web
+
+Portal admin web sudah dilayani langsung oleh backend Express, tidak memerlukan proses build atau server frontend terpisah.
+
+1. Jalankan backend:
+   ```bash
+   cd backend
+   npm start
+   ```
+2. Buka `http://localhost:5000/admin` di browser.
+3. Login menggunakan akun Admin demo:
+   - Email: `admin@skomlaptop.id`
+   - Password: `admin123`
+
+Portal admin menyediakan manajemen:
+- Produk, termasuk pencarian, filter, stok, tambah/edit/hapus, dan galeri hingga 10 foto.
+- Pesanan, termasuk filter status, detail pembeli, bukti transfer, verifikasi, pemrosesan, penyelesaian, dan pembatalan.
+- Forum konsultasi, termasuk pencarian, perubahan status diskusi, dan balasan sebagai admin.
+
 ## 4. Daftar Endpoint REST API
 
 ### Auth (`/api/auth`)
@@ -124,3 +143,18 @@ Tekan `a` untuk membuka di Android Emulator atau scan QR code dengan aplikasi **
 - `GET /api/konsultasi/:id` — Detail pertanyaan & komentar berurutan (lengkap dengan `role` pengirim)
 - `POST /api/konsultasi/:id/komentar` *(Auth)* — Tambah balasan komentar (role `admin` tampil dengan lencana/badge **Admin** di mobile)
 - `PUT /api/konsultasi/:id/status` *(Owner/Admin)* — Ubah status diskusi (`terbuka` / `selesai`)
+
+### Artikel (`/api/articles`)
+- `GET /api/articles?search=` — Daftar artikel yang sudah dipublikasikan untuk member
+- `GET /api/articles/:id` — Detail artikel yang dipublikasikan
+- `GET /api/articles/admin/all` *(Admin)* — Daftar seluruh artikel termasuk draft
+- `POST /api/articles` *(Admin)* — Tambah artikel, mendukung upload hingga 10 foto dengan field multipart `fotos`
+- `PUT /api/articles/:id` *(Admin)* — Edit atau ubah status artikel serta urutan/hapus foto menggunakan `photo_order`
+- `DELETE /api/articles/:id` *(Admin)* — Hapus artikel
+
+### Promo (`/api/promos`)
+- `GET /api/promos` — Daftar promo aktif dan masih dalam periode berlaku
+- `GET /api/promos/admin/all` *(Admin)* — Daftar seluruh promo
+- `POST /api/promos` *(Admin)* — Tambah promo, mendukung diskon persen/nominal dan upload gambar
+- `PUT /api/promos/:id` *(Admin)* — Edit promo, periode, status aktif, dan gambar
+- `DELETE /api/promos/:id` *(Admin)* — Hapus promo

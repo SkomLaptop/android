@@ -14,6 +14,8 @@ const productRoutes = require('./src/routes/productRoutes');
 const orderRoutes = require('./src/routes/orderRoutes');
 const adminOrderRoutes = require('./src/routes/adminOrderRoutes');
 const konsultasiRoutes = require('./src/routes/konsultasiRoutes');
+const articleRoutes = require('./src/routes/articleRoutes');
+const promoRoutes = require('./src/routes/promoRoutes');
 
 const app = express();
 
@@ -21,6 +23,8 @@ const app = express();
 ensureDir(path.join(UPLOAD_ROOT, 'products'));
 ensureDir(path.join(UPLOAD_ROOT, 'bukti-transfer'));
 ensureDir(path.join(UPLOAD_ROOT, 'konsultasi'));
+ensureDir(path.join(UPLOAD_ROOT, 'articles'));
+ensureDir(path.join(UPLOAD_ROOT, 'promos'));
 
 // Middleware global
 app.use(cors());
@@ -32,7 +36,17 @@ app.use('/uploads', express.static(UPLOAD_ROOT));
 
 // Static file serving untuk Portal Admin Web (akses via http://localhost:5000/admin)
 const ADMIN_PORTAL_DIR = path.join(__dirname, 'public', 'admin');
-app.use('/admin', express.static(ADMIN_PORTAL_DIR));
+app.use(
+  '/admin',
+  express.static(ADMIN_PORTAL_DIR, {
+    index: 'index.html',
+    setHeaders: (res, filePath) => {
+      if (/\.(?:html|css|js)$/i.test(filePath)) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    },
+  })
+);
 
 // Health check & info dasar API
 app.get('/', (_req, res) => {
@@ -47,6 +61,8 @@ app.get('/', (_req, res) => {
       orders: '/api/orders',
       adminOrders: '/api/admin/orders',
       konsultasi: '/api/konsultasi',
+      articles: '/api/articles',
+      promos: '/api/promos',
       uploads: '/uploads',
     },
   });
@@ -77,6 +93,8 @@ app.use('/api/products', productRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/admin/orders', adminOrderRoutes);
 app.use('/api/konsultasi', konsultasiRoutes);
+app.use('/api/articles', articleRoutes);
+app.use('/api/promos', promoRoutes);
 
 // 404 & Error handler
 app.use(notFoundHandler);

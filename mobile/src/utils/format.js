@@ -109,6 +109,7 @@ export const DEFAULT_CATEGORIES = [
   'Office',
   'Workstation',
   'Aksesoris',
+  'Sparepart',
 ];
 
 export const REKENING_FALLBACK = [

@@ -62,6 +62,8 @@ const MAX_PRODUCT_IMAGES = 10;
 const uploadProductImage = createImageUploader('products', 'product');
 const uploadBuktiTransfer = createImageUploader('bukti-transfer', 'bukti');
 const uploadKonsultasiImage = createImageUploader('konsultasi', 'konsultasi');
+const uploadArticleImage = createImageUploader('articles', 'article');
+const uploadPromoImage = createImageUploader('promos', 'promo');
 
 function getPublicUploadPath(subfolder, filename) {
   return `/uploads/${subfolder}/${filename}`;
@@ -84,6 +86,8 @@ module.exports = {
   uploadProductImage,
   uploadBuktiTransfer,
   uploadKonsultasiImage,
+  uploadArticleImage,
+  uploadPromoImage,
   getPublicUploadPath,
   removeUploadedFiles,
 };

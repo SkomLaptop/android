@@ -40,3 +40,23 @@ Panduan lengkap juga tersedia di README.md. Ringkasnya:
 Import schema.sql ke MySQL Anda.
 Di folder backend: sesuaikan .env, lalu jalankan npm install, npm run seed, dan npm run dev.
 Di folder mobile: jalankan npm install dan npx expo start (tekan a untuk emulator Android; untuk HP fisik ubah URL server melalui menu Member -> Server REST API -> Ubah ke IP LAN komputer Anda).
+
+
+
+=============================
+1. Tambah fitur artikel CRUD, member hanya dapat melilhat
+2. Tambah kategori sparepart
+3. Tambah fitur promo
+=============================
+1. simpan Kategori pada tabel dan dapat dirubah dinamis oleh admin
+2. 
+
+
+
+
+
+
+
+
+
+

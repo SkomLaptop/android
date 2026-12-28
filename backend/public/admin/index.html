@@ -114,6 +114,16 @@
           <span>Konsultasi</span>
           <span id="nav-badge-konsultasi" class="nav-badge badge-sky hidden">0</span>
         </button>
+
+        <button type="button" class="nav-item" data-tab="artikel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"></path></svg>
+          <span>Artikel</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="promo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"></path><circle cx="7" cy="7" r="1"></circle></svg>
+          <span>Promo</span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
@@ -265,6 +275,36 @@
             </div>
           </div>
         </section>
+
+        <!-- TAB: ARTIKEL -->
+        <section id="tab-artikel" class="tab-panel hidden">
+          <div class="card">
+            <div class="toolbar">
+              <div class="toolbar-left">
+                <input id="article-search" type="search" class="search-input" placeholder="Cari artikel..." />
+              </div>
+              <div class="toolbar-right">
+                <button type="button" id="article-add-btn" class="btn btn-primary btn-sm">+ Tambah Artikel</button>
+              </div>
+            </div>
+            <div id="articles-table-wrap" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- TAB: PROMO -->
+        <section id="tab-promo" class="tab-panel hidden">
+          <div class="card">
+            <div class="toolbar">
+              <div class="toolbar-left">
+                <span class="muted-text">Kelola diskon persen, nominal, periode, dan status aktif.</span>
+              </div>
+              <div class="toolbar-right">
+                <button type="button" id="promo-add-btn" class="btn btn-primary btn-sm">+ Tambah Promo</button>
+              </div>
+            </div>
+            <div id="promos-table-wrap" class="table-wrap"></div>
+          </div>
+        </section>
       </div>
     </main>
   </div>
@@ -388,6 +428,103 @@
         <button type="button" class="icon-btn" data-close-modal="order-modal" aria-label="Tutup">✕</button>
       </div>
       <div id="order-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: ARTICLE -->
+  <div id="article-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="article-modal-title">Tambah Artikel</h3>
+        <button type="button" class="icon-btn" data-close-modal="article-modal" aria-label="Tutup">✕</button>
+      </div>
+      <form id="article-form" class="modal-body" novalidate>
+        <div id="article-form-error" class="alert alert-error hidden"></div>
+        <div class="field">
+          <label for="article-title">Judul *</label>
+          <input id="article-title" type="text" required />
+        </div>
+        <div class="field">
+          <label for="article-summary">Ringkasan</label>
+          <textarea id="article-summary" rows="3"></textarea>
+        </div>
+        <div class="field">
+          <label for="article-content">Isi Artikel *</label>
+          <textarea id="article-content" rows="10" required></textarea>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="article-status">Status</label>
+            <select id="article-status">
+              <option value="published">Dipublikasikan</option>
+              <option value="draft">Draft</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="article-image">Foto Artikel (maks. 10)</label>
+            <input id="article-image" type="file" accept="image/jpeg,image/png,image/webp" multiple />
+          </div>
+        </div>
+        <div id="article-photo-preview" class="photo-preview-grid"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="article-modal">Batal</button>
+          <button type="submit" id="article-save-btn" class="btn btn-primary">Simpan Artikel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PROMO -->
+  <div id="promo-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="promo-modal-title">Tambah Promo</h3>
+        <button type="button" class="icon-btn" data-close-modal="promo-modal" aria-label="Tutup">✕</button>
+      </div>
+      <form id="promo-form" class="modal-body" novalidate>
+        <div id="promo-form-error" class="alert alert-error hidden"></div>
+        <div class="field">
+          <label for="promo-name">Nama Promo *</label>
+          <input id="promo-name" type="text" required />
+        </div>
+        <div class="field">
+          <label for="promo-description">Deskripsi</label>
+          <textarea id="promo-description" rows="3"></textarea>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="promo-percent">Diskon Persen (%)</label>
+            <input id="promo-percent" type="number" min="0" step="0.01" value="0" />
+          </div>
+          <div class="field">
+            <label for="promo-amount">Diskon Nominal (Rp)</label>
+            <input id="promo-amount" type="number" min="0" step="1" value="0" />
+          </div>
+          <div class="field">
+            <label for="promo-start">Mulai</label>
+            <input id="promo-start" type="datetime-local" />
+          </div>
+          <div class="field">
+            <label for="promo-end">Berakhir</label>
+            <input id="promo-end" type="datetime-local" />
+          </div>
+          <div class="field span-2">
+            <label for="promo-active">Status Aktif</label>
+            <select id="promo-active">
+              <option value="1">Aktif</option>
+              <option value="0">Tidak Aktif</option>
+            </select>
+          </div>
+          <div class="field span-2">
+            <label for="promo-image">Gambar Promo</label>
+            <input id="promo-image" type="file" accept="image/jpeg,image/png,image/webp" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="promo-modal">Batal</button>
+          <button type="submit" id="promo-save-btn" class="btn btn-primary">Simpan Promo</button>
+        </div>
+      </form>
     </div>
   </div>
 

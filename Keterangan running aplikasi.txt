@@ -1,0 +1,10 @@
+Mobile apps :
+=================
+1. Di folder backend: sesuaikan .env, lalu jalankan npm install, npm run seed, dan npm run dev.
+2. Di folder mobile: jalankan npm install dan npx expo start (tekan a untuk emulator Android; untuk HP fisik ubah URL server melalui menu Member -> Server REST API -> Ubah ke IP LAN komputer Anda).
+3. Clear Build : npx expo start --clear
+
+=================
+Web Admin Web :
+=================
+http://localhost:5000/admin/
