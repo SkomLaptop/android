@@ -1,0 +1,42 @@
+Saya ingin membangun aplikasi Android penjualan online dengan nama aplikasi "SkomLaptop" (katalog produk, keranjang, checkout transfer manual, area member, dan forum konsultasi 2 arah) menggunakan bahasa JavaScript dari nol dengan arsitektur REST API MySQL.
+1. Backend REST API (/backend):
+	• Node.js + Express.js.
+	• Database: MySQL menggunakan library mysql2/promise.
+	• Autentikasi: jsonwebtoken (JWT) & bcryptjs untuk enkripsi password.
+	• Upload File: multer untuk menyimpan gambar produk, bukti transfer, dan lampiran foto konsultasi ke folder /uploads secara statis.
+2. Frontend Mobile Android (/mobile):
+	• React Native dengan Expo (Expo Router untuk navigasi berbasis folder).
+	• Styling: NativeWind (Tailwind CSS untuk React Native).
+	• Komunikasi API: axios dengan interceptor otomatis untuk menyisipkan token JWT (Authorization: Bearer <token>).
+	• Pendukung: @react-native-async-storage/async-storage (simpan token login) dan expo-image-picker (pilih foto dari galeri HP).
+
+2. Rancangan Struktur Tabel Database MySQL (schema.sql)
+
+Buatkan skrip SQL MySQL lengkap (CREATE TABLE) untuk tabel-tabel berikut:
+1. users: id (INT AUTO_INCREMENT PRIMARY KEY), nama_lengkap (VARCHAR), email (VARCHAR UNIQUE), password (VARCHAR), no_whatsapp (VARCHAR), role (ENUM 'member', 'admin', default 'member'), created_at (TIMESTAMP).
+2. products: id (INT AUTO_INCREMENT PRIMARY KEY), nama_produk (VARCHAR), kategori (VARCHAR), deskripsi (TEXT), harga (DECIMAL(12,2)), stok (INT), foto_url (VARCHAR), created_at (TIMESTAMP).
+3. orders: id (INT AUTO_INCREMENT PRIMARY KEY), user_id (INT, Foreign Key ke users), total_harga (DECIMAL(12,2)), alamat_pengiriman (TEXT), catatan (TEXT), status (ENUM 'menunggu_pembayaran', 'menunggu_verifikasi', 'diproses', 'selesai', 'dibatalkan', default 'menunggu_pembayaran'), bukti_transfer_url (VARCHAR NULL), created_at (TIMESTAMP).
+4. order_items: id (INT AUTO_INCREMENT PRIMARY KEY), order_id (INT, Foreign Key ke orders), product_id (INT, Foreign Key ke products), nama_produk (VARCHAR), harga_satuan (DECIMAL(12,2)), jumlah (INT).
+5. konsultasi_posts: id (INT AUTO_INCREMENT PRIMARY KEY), user_id (INT, Foreign Key ke users), judul (VARCHAR), isi_pertanyaan (TEXT), foto_url (VARCHAR NULL), status (ENUM 'terbuka', 'selesai', default 'terbuka'), created_at (TIMESTAMP).
+6. konsultasi_komentar: id (INT AUTO_INCREMENT PRIMARY KEY), post_id (INT, Foreign Key ke konsultasi_posts), user_id (INT, Foreign Key ke users), isi_komentar (TEXT), created_at (TIMESTAMP).
+
+3. Spesifikasi Endpoint REST API & Alur Fitur
+
+1. Auth (POST /api/auth/register, POST /api/auth/login, GET /api/auth/me): Login & register mengembalikan token JWT dan data role user.
+2. Produk (GET /api/products, POST /api/products khusus admin): Menampilkan katalog produk dan pencarian.
+3. Checkout Transfer Manual & Konfirmasi 2 Arah:
+	• POST /api/orders: Member membuat pesanan dari keranjang dan mengisi alamat pengiriman. Status awal menunggu_pembayaran dan menampilkan info rekening transfer tujuan.
+	• POST /api/orders/:id/upload-bukti: Member mengunggah foto bukti transfer (multipart/form-data via multer), status otomatis berubah menjadi menunggu_verifikasi.
+	• GET /api/orders & PUT /api/admin/orders/:id/status: Member melihat pesanannya sendiri; Admin melihat semua pesanan, mengecek foto bukti transfer, dan menekan tombol "Konfirmasi Lunas (Diproses)" atau "Dibatalkan".
+4. Menu Member — Forum Konsultasi 2 Arah (Gaya Feed Facebook):
+	• GET /api/konsultasi & POST /api/konsultasi: Member melihat feed pertanyaan terbaru (lengkap dengan jumlah komentar) dan bisa membuat pertanyaan baru beserta lampiran foto opsional.
+	• GET /api/konsultasi/:id & POST /api/konsultasi/:id/komentar: Menampilkan detail pertanyaan dan daftar komentar balasan berurutan. Jika komentar berasal dari user ber-role 'admin', tampilkan lencana/badge khusus "Admin" di aplikasi mobile
+
+======================
+RUNNING
+======================
+Panduan lengkap juga tersedia di README.md. Ringkasnya:
+
+Import schema.sql ke MySQL Anda.
+Di folder backend: sesuaikan .env, lalu jalankan npm install, npm run seed, dan npm run dev.
+Di folder mobile: jalankan npm install dan npx expo start (tekan a untuk emulator Android; untuk HP fisik ubah URL server melalui menu Member -> Server REST API -> Ubah ke IP LAN komputer Anda).

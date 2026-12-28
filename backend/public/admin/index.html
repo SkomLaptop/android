@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkomLaptop — Portal Admin Web</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <div id="login-view" class="login-shell">
+    <div class="login-card">
+      <div class="brand-lockup login-brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+            <line x1="2" y1="20" x2="22" y2="20"></line>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">Skom<span>Laptop</span></div>
+          <div class="brand-sub">Portal Admin Web</div>
+        </div>
+      </div>
+
+      <h1 class="login-title">Masuk ke Panel Admin</h1>
+      <p class="login-desc">Kelola katalog produk multi-foto, verifikasi pesanan, dan jawab forum konsultasi langsung dari laptop.</p>
+
+      <div id="login-error" class="alert alert-error hidden" role="alert"></div>
+
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="login-email">Email Admin</label>
+          <input
+            id="login-email"
+            type="email"
+            placeholder="admin@skomlaptop.id"
+            autocomplete="username"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="login-password">Password</label>
+          <div class="input-with-action">
+            <input
+              id="login-password"
+              type="password"
+              placeholder="Masukkan password admin"
+              autocomplete="current-password"
+              required
+            />
+            <button type="button" id="toggle-password-btn" class="input-action-btn" aria-label="Tampilkan password">
+              Lihat
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block btn-lg">
+          Masuk Dashboard
+        </button>
+      </form>
+
+      <div class="login-footer">
+        <span class="dot-online"></span>
+        <span>Terhubung ke server API SkomLaptop</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- APP SHELL -->
+  <div id="app-view" class="app-shell hidden">
+    <!-- Mobile backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-lockup">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+              <line x1="2" y1="20" x2="22" y2="20"></line>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-name">Skom<span>Laptop</span></div>
+            <div class="brand-sub">Admin Portal</div>
+          </div>
+        </div>
+        <button type="button" id="sidebar-close-btn" class="icon-btn sidebar-close" aria-label="Tutup menu">✕</button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Navigasi utama">
+        <button type="button" class="nav-item active" data-tab="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>
+          <span>Ringkasan</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="products">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+          <span>Produk</span>
+          <span id="nav-badge-products" class="nav-badge">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="orders">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"></path><rect x="9" y="3" width="6" height="4" rx="1"></rect><path d="M9 12h6M9 16h4"></path></svg>
+          <span>Pesanan</span>
+          <span id="nav-badge-orders" class="nav-badge badge-amber hidden">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="konsultasi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"></path></svg>
+          <span>Konsultasi</span>
+          <span id="nav-badge-konsultasi" class="nav-badge badge-sky hidden">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="admin-profile">
+          <div id="admin-avatar" class="avatar">AD</div>
+          <div class="admin-meta">
+            <div id="admin-name" class="admin-name">Admin</div>
+            <div id="admin-email" class="admin-email">admin@skomlaptop.id</div>
+          </div>
+        </div>
+        <button type="button" id="logout-btn" class="btn btn-outline-light btn-block btn-sm">
+          Keluar
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="sidebar-open-btn" class="icon-btn menu-toggle" aria-label="Buka menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+          </button>
+          <div>
+            <h2 id="page-title" class="page-title">Ringkasan</h2>
+            <p id="page-subtitle" class="page-subtitle">Pantau katalog, pesanan masuk, dan diskusi pelanggan</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="global-refresh-btn" class="btn btn-secondary btn-sm">
+            ↻ Refresh
+          </button>
+          <button type="button" id="topbar-add-product-btn" class="btn btn-primary btn-sm">
+            + Tambah Produk
+          </button>
+        </div>
+      </header>
+
+      <div class="content-wrap">
+        <!-- TAB: DASHBOARD -->
+        <section id="tab-dashboard" class="tab-panel active">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Total Produk</div>
+              <div id="kpi-products" class="kpi-value">0</div>
+              <div id="kpi-products-sub" class="kpi-sub">Semua kategori aktif</div>
+            </div>
+            <div class="kpi-card kpi-amber">
+              <div class="kpi-label">Stok Menipis / Habis</div>
+              <div id="kpi-low-stock" class="kpi-value">0</div>
+              <div class="kpi-sub">Produk dengan stok ≤ 3 unit</div>
+            </div>
+            <div class="kpi-card kpi-blue">
+              <div class="kpi-label">Perlu Verifikasi</div>
+              <div id="kpi-pending-orders" class="kpi-value">0</div>
+              <div class="kpi-sub">Pesanan menunggu cek bukti transfer</div>
+            </div>
+            <div class="kpi-card kpi-sky">
+              <div class="kpi-label">Konsultasi Terbuka</div>
+              <div id="kpi-open-konsultasi" class="kpi-value">0</div>
+              <div class="kpi-sub">Pertanyaan siap dijawab admin</div>
+            </div>
+          </div>
+
+          <div class="dashboard-grid">
+            <div class="card">
+              <div class="card-header">
+                <h3>Pesanan Terbaru</h3>
+                <button type="button" class="btn-link" data-jump-tab="orders">Lihat Semua →</button>
+              </div>
+              <div id="dashboard-recent-orders" class="table-wrap"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Peringatan Stok</h3>
+                <button type="button" class="btn-link" data-jump-tab="products">Kelola Produk →</button>
+              </div>
+              <div id="dashboard-low-stock"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: PRODUCTS -->
+        <section id="tab-products" class="tab-panel hidden">
+          <div class="card">
+            <div class="toolbar">
+              <div class="toolbar-left">
+                <input
+                  id="product-search"
+                  type="search"
+                  class="search-input"
+                  placeholder="Cari nama produk, spesifikasi, kategori..."
+                />
+                <select id="product-category-filter" class="select-input">
+                  <option value="Semua">Semua Kategori</option>
+                </select>
+                <select id="product-sort" class="select-input">
+                  <option value="terbaru">Urutkan: Terbaru</option>
+                  <option value="termurah">Harga: Termurah</option>
+                  <option value="termahal">Harga: Termahal</option>
+                </select>
+              </div>
+              <div class="toolbar-right">
+                <span id="products-count-label" class="muted-text">0 produk</span>
+                <button type="button" id="products-add-btn" class="btn btn-primary btn-sm">
+                  + Tambah Produk
+                </button>
+              </div>
+            </div>
+
+            <div id="products-table-wrap" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- TAB: ORDERS -->
+        <section id="tab-orders" class="tab-panel hidden">
+          <div class="card">
+            <div class="status-tabs" id="order-status-tabs"></div>
+            <div id="orders-table-wrap" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- TAB: KONSULTASI -->
+        <section id="tab-konsultasi" class="tab-panel hidden">
+          <div class="forum-layout">
+            <div class="card forum-list-pane">
+              <div class="forum-list-header">
+                <input
+                  id="konsultasi-search"
+                  type="search"
+                  class="search-input"
+                  placeholder="Cari judul atau nama penanya..."
+                />
+                <div class="chip-row" id="konsultasi-status-chips">
+                  <button type="button" class="chip active" data-kstatus="semua">Semua</button>
+                  <button type="button" class="chip" data-kstatus="terbuka">Terbuka</button>
+                  <button type="button" class="chip" data-kstatus="selesai">Selesai</button>
+                </div>
+              </div>
+              <div id="konsultasi-list" class="forum-list"></div>
+            </div>
+
+            <div class="card forum-detail-pane">
+              <div id="konsultasi-detail" class="forum-detail-empty">
+                <div class="empty-icon">💬</div>
+                <p>Pilih salah satu pertanyaan di sebelah kiri untuk membaca dan membalas diskusi.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL: ADD / EDIT PRODUCT -->
+  <div id="product-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="product-modal-title">Tambah Produk Baru</h3>
+          <p class="modal-sub">Upload hingga 10 foto produk. Foto pertama akan tampil sebagai sampul utama katalog.</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="product-modal" aria-label="Tutup">✕</button>
+      </div>
+
+      <form id="product-form" class="modal-body" novalidate>
+        <div id="product-form-error" class="alert alert-error hidden"></div>
+
+        <!-- Multi-photo uploader -->
+        <div class="field">
+          <div class="field-label-row">
+            <label>Foto Produk (<span id="photo-count-label">0</span>/10)</label>
+            <button type="button" id="clear-photos-btn" class="btn-link btn-link-danger hidden">Hapus semua foto</button>
+          </div>
+
+          <div id="dropzone" class="dropzone" tabindex="0">
+            <input
+              id="product-photo-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              hidden
+            />
+            <div class="dropzone-icon">🖼️</div>
+            <div class="dropzone-title">Seret & lepas foto di sini, atau klik untuk memilih file</div>
+            <div class="dropzone-sub">Mendukung JPG, PNG, WEBP • Maks. 5 MB/foto • Hingga 10 foto sekaligus</div>
+          </div>
+
+          <div id="photo-preview-grid" class="photo-preview-grid"></div>
+          <p id="photo-order-hint" class="field-hint hidden">
+            Gunakan tombol <strong>Utama</strong> atau <strong>← / →</strong> untuk mengatur urutan tampilan foto di katalog mobile.
+          </p>
+        </div>
+
+        <div class="form-grid">
+          <div class="field span-2">
+            <label for="prod-nama">Nama Produk *</label>
+            <input
+              id="prod-nama"
+              type="text"
+              placeholder="Contoh: Lenovo Legion 5 Pro RTX 4070"
+              required
+            />
+          </div>
+
+          <div class="field">
+            <label for="prod-kategori">Kategori *</label>
+            <input
+              id="prod-kategori"
+              type="text"
+              list="kategori-presets"
+              placeholder="Pilih atau ketik kategori baru"
+              required
+            />
+            <datalist id="kategori-presets"></datalist>
+          </div>
+
+          <div class="field">
+            <label for="prod-stok">Stok *</label>
+            <input
+              id="prod-stok"
+              type="number"
+              min="0"
+              step="1"
+              placeholder="5"
+              required
+            />
+          </div>
+
+          <div class="field span-2">
+            <label for="prod-harga">Harga (Rp) *</label>
+            <input
+              id="prod-harga"
+              type="number"
+              min="0"
+              step="1"
+              placeholder="15000000"
+              required
+            />
+            <div id="prod-harga-preview" class="field-hint">Format: Rp 0</div>
+          </div>
+
+          <div class="field span-2">
+            <label for="prod-deskripsi">Deskripsi & Spesifikasi</label>
+            <textarea
+              id="prod-deskripsi"
+              rows="5"
+              placeholder="Tulis spesifikasi lengkap: CPU, GPU, RAM, SSD, layar, berat, kelengkapan, dan garansi..."
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="product-modal">Batal</button>
+          <button type="submit" id="product-save-btn" class="btn btn-primary">
+            Simpan Produk
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ORDER DETAIL -->
+  <div id="order-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="order-modal-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="order-modal-title">Detail Pesanan</h3>
+          <p id="order-modal-sub" class="modal-sub"></p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="order-modal" aria-label="Tutup">✕</button>
+      </div>
+      <div id="order-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRM DIALOG -->
+  <div id="confirm-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 id="confirm-modal-title">Konfirmasi</h3>
+        <button type="button" class="icon-btn" id="confirm-cancel-x" aria-label="Tutup">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-modal-message" class="confirm-text"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="confirm-cancel-btn" class="btn btn-secondary">Batal</button>
+        <button type="button" id="confirm-ok-btn" class="btn btn-danger">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX -->
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
+    <div class="lightbox-header">
+      <div>
+        <div id="lightbox-title" class="lightbox-title">Pratinjau Foto</div>
+        <div id="lightbox-counter" class="lightbox-counter"></div>
+      </div>
+      <button type="button" id="lightbox-close-btn" class="icon-btn icon-btn-dark" aria-label="Tutup">✕</button>
+    </div>
+    <div class="lightbox-stage">
+      <button type="button" id="lightbox-prev-btn" class="lightbox-nav hidden" aria-label="Foto sebelumnya">‹</button>
+      <img id="lightbox-img" src="" alt="Pratinjau foto" />
+      <button type="button" id="lightbox-next-btn" class="lightbox-nav hidden" aria-label="Foto berikutnya">›</button>
+    </div>
+    <div id="lightbox-thumbs" class="lightbox-thumbs"></div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "SkomLaptop",
+    "slug": "skomlaptop",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "skomlaptop",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#0F172A",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "SkomLaptop memerlukan akses galeri untuk mengunggah bukti transfer dan foto konsultasi."
+      }
+    },
+    "android": {
+      "package": "id.skomlaptop.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#0F172A"
+      },
+      "permissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "SkomLaptop memerlukan akses galeri untuk memilih gambar produk, bukti transfer, dan lampiran konsultasi."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
