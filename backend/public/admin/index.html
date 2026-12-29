@@ -819,23 +819,24 @@
       </div>
       <form id="admin-form" class="modal-body" novalidate>
         <div id="admin-form-error" class="alert alert-error hidden"></div>
-        <div class="field">
+        <div id="admin-new-name-field" class="field">
           <label for="admin-new-name">Nama Lengkap *</label>
           <input id="admin-new-name" type="text" required />
         </div>
         <div class="form-grid">
-          <div class="field">
+          <div id="admin-new-email-field" class="field">
             <label for="admin-new-email">Email *</label>
             <input id="admin-new-email" type="email" autocomplete="username" required />
           </div>
-          <div class="field">
-            <label for="admin-new-whatsapp">Nomor WhatsApp *</label>
-            <input id="admin-new-whatsapp" type="tel" required />
-          </div>
         </div>
         <div class="field">
-          <label for="admin-new-password">Password awal *</label>
+          <label for="admin-new-whatsapp">Nomor WhatsApp *</label>
+          <input id="admin-new-whatsapp" type="tel" required />
+        </div>
+        <div class="field">
+          <label id="admin-new-password-label" for="admin-new-password">Password awal *</label>
           <input id="admin-new-password" type="password" minlength="6" autocomplete="new-password" required />
+          <span id="admin-password-edit-hint" class="muted-text hidden">Kosongkan jika tidak ingin mengganti password.</span>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-close-modal="admin-modal">Batal</button>

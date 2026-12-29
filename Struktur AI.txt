@@ -39,7 +39,7 @@ Panduan lengkap juga tersedia di README.md. Ringkasnya:
 
 Import schema.sql ke MySQL Anda.
 Di folder backend: sesuaikan .env, lalu jalankan npm install, npm run seed, dan npm run dev.
-Di folder mobile: jalankan npm install dan npx expo start (tekan a untuk emulator Android; untuk HP fisik ubah URL server melalui menu Member -> Server REST API -> Ubah ke IP LAN komputer Anda).
+Di folder mobile: salin .env.example menjadi .env dan atur EXPO_PUBLIC_API_URL ke URL backend yang bisa diakses perangkat; lalu jalankan npm install dan npx expo start (tekan a untuk emulator Android).
 
 
 
@@ -71,13 +71,20 @@ Di folder mobile: jalankan npm install dan npx expo start (tekan a untuk emulato
 - tambahkan fitur change password pada menu member
 - tambahkan fitur user CRUD pada menu admin 
 
+- pada menu member tampilan foto "diskusi konsultasi" tidak keluar
+- Jika "diskusi konsultasi" status selesai member tidak dapat kirim balasan dan foto 
+
 - tambah fitur Profile Toko [dapat Upload foto lebih dari 1, link linkedIn, link facebook, link GRiview, sertifikasi inputan seperti deskripsi, deksripsi]
 - icon header SkomLaptop dapat dirubah dinamis sesuai dengan foto yang di upload
+- member dapat mengganti foto profile yang ada di menu member
 
+- Tambahkan alamat "profile toko"
+- hide foto utama pada galery foto "profile toko"
+- buat thumbnail dan view foto galery pada foto "profile toko"
+- update foto profile pada menu member, setelah upload foto tidak tampil / putih
 
-
-
-
+- Tambahkan No Whatsapp pada profile Toko
+- 
 
 
 

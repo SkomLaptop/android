@@ -23,10 +23,8 @@ import { buildImageFormPart, pickImageFromGallery } from '../../src/utils/imageP
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const { user, token, isAuthenticated, isAdmin, serverUrl, logout, changeServerUrl, refreshUser } = useAuth();
+  const { user, token, isAuthenticated, isAdmin, logout, refreshUser } = useAuth();
 
-  const [editingServer, setEditingServer] = useState(false);
-  const [serverInput, setServerInput] = useState(serverUrl);
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -50,16 +48,6 @@ export default function ProfileScreen() {
       Alert.alert('Gagal Mengubah Foto Profil', getApiErrorMessage(err));
     } finally {
       setSavingProfilePhoto(false);
-    }
-  };
-
-  const handleSaveServerUrl = async () => {
-    try {
-      await changeServerUrl(serverInput);
-      setEditingServer(false);
-      Alert.alert('Berhasil', `URL server API diubah ke:\n${serverInput}`);
-    } catch (err) {
-      Alert.alert('URL Tidak Valid', err.message);
     }
   };
 
@@ -355,52 +343,6 @@ export default function ProfileScreen() {
             ) : null}
           </>
         )}
-
-        {/* Pengaturan URL Server API (sangat membantu untuk testing di HP fisik / Emulator) */}
-        <View className="bg-white rounded-2xl border border-slate-200 p-4 mb-4">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center">
-              <Ionicons name="server-outline" size={18} color="#475569" />
-              <Text className="text-slate-800 font-bold text-sm ml-2">
-                Server REST API
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => {
-                setServerInput(serverUrl);
-                setEditingServer((prev) => !prev);
-              }}
-            >
-              <Text className="text-blue-600 text-xs font-bold">
-                {editingServer ? 'Batal' : 'Ubah'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {editingServer ? (
-            <View className="mt-3">
-              <TextInput
-                value={serverInput}
-                onChangeText={setServerInput}
-                autoCapitalize="none"
-                autoCorrect={false}
-                placeholder="http://192.168.1.10:5000"
-                className="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-slate-900 text-xs mb-2"
-              />
-              <Text className="text-slate-400 text-[10px] mb-2.5">
-                Emulator Android: http://10.0.2.2:5000 • HP fisik: http://IP_PC:5000
-              </Text>
-              <TouchableOpacity
-                onPress={handleSaveServerUrl}
-                className="bg-slate-900 py-2.5 rounded-xl items-center"
-              >
-                <Text className="text-white text-xs font-bold">Simpan URL Server</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <Text className="text-slate-500 text-xs mt-1.5">{serverUrl}</Text>
-          )}
-        </View>
 
         {/* Logout */}
         {isAuthenticated && (

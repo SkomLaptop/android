@@ -125,6 +125,71 @@ async function createAdminAccount(req, res, next) {
   }
 }
 
+async function updateAdminAccount(req, res, next) {
+  try {
+    await ensureUserSchema();
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      return res.status(400).json({ success: false, message: 'ID admin tidak valid.' });
+    }
+
+    const hasWhatsapp = req.body.no_whatsapp !== undefined;
+    const no_whatsapp = hasWhatsapp ? normalizeWhatsapp(req.body.no_whatsapp) : null;
+    const password = String(req.body.password || '');
+    if (!hasWhatsapp && !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Masukkan nomor WhatsApp atau password baru untuk diperbarui.',
+      });
+    }
+    if (password && password.length < 6) {
+      return res.status(400).json({ success: false, message: 'Password minimal 6 karakter.' });
+    }
+
+    const [existingRows] = await pool.query(
+      `SELECT id FROM users
+       WHERE id=? AND role='admin' AND deleted_at IS NULL
+       LIMIT 1`,
+      [id]
+    );
+    if (!existingRows.length) {
+      return res.status(404).json({ success: false, message: 'Akun admin tidak ditemukan.' });
+    }
+
+    const passwordHash = password ? await bcrypt.hash(password, 10) : null;
+    await pool.query(
+      `UPDATE users
+       SET no_whatsapp=COALESCE(?, no_whatsapp),
+           password=COALESCE(?, password)
+       WHERE id=? AND role='admin' AND deleted_at IS NULL`,
+      [no_whatsapp, passwordHash, id]
+    );
+
+    const [rows] = await pool.query(
+      `SELECT id, nama_lengkap, email, no_whatsapp, created_at
+       FROM users
+       WHERE id=? AND role='admin' AND deleted_at IS NULL
+       LIMIT 1`,
+      [id]
+    );
+    if (!rows.length) {
+      return res.status(404).json({ success: false, message: 'Akun admin tidak ditemukan.' });
+    }
+    return res.json({
+      success: true,
+      message: password
+        ? 'Nomor WhatsApp dan password admin berhasil diperbarui.'
+        : 'Nomor WhatsApp admin berhasil diperbarui.',
+      data: rows[0],
+    });
+  } catch (err) {
+    if (err.message?.includes('Nomor WhatsApp')) {
+      return res.status(400).json({ success: false, message: err.message });
+    }
+    return next(err);
+  }
+}
+
 async function createMember(req, res, next) {
   let connection;
   try {
@@ -372,6 +437,7 @@ module.exports = {
   getAdminUsers,
   getAdminAccounts,
   createAdminAccount,
+  updateAdminAccount,
   createMember,
   updateMember,
   deleteMember,

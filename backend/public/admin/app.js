@@ -98,6 +98,7 @@
     members: [],
     editingMemberId: null,
     admins: [],
+    editingAdminId: null,
     storeProfilePhotos: [],
     storeProfileCertifications: [],
 
@@ -2051,7 +2052,7 @@
     }
     wrap.innerHTML = `
       <table>
-        <thead><tr><th>Admin</th><th>Nomor WhatsApp</th><th>Terdaftar</th></tr></thead>
+        <thead><tr><th>Admin</th><th>Nomor WhatsApp</th><th>Terdaftar</th><th>Aksi</th></tr></thead>
         <tbody>
           ${state.admins.map((item) => `
             <tr>
@@ -2061,6 +2062,9 @@
               </td>
               <td>${escapeHtml(item.no_whatsapp)}</td>
               <td class="muted-text">${escapeHtml(formatDate(item.created_at))}</td>
+              <td>
+                <button type="button" class="btn btn-secondary btn-xs" data-edit-admin="${item.id}">Edit</button>
+              </td>
             </tr>
           `).join('')}
         </tbody>
@@ -2068,33 +2072,59 @@
     `;
   }
 
-  function openAdminModal() {
+  function openAdminModal(admin = null) {
+    const isEdit = Boolean(admin);
+    state.editingAdminId = admin?.id ?? null;
     $('admin-form').reset();
+    $('admin-modal-title').textContent = isEdit ? 'Edit Akun Admin' : 'Buat Akun Admin';
+    $('admin-save-btn').textContent = isEdit ? 'Simpan Perubahan' : 'Buat Admin';
+    $('admin-new-name-field').classList.toggle('hidden', isEdit);
+    $('admin-new-email-field').classList.toggle('hidden', isEdit);
+    $('admin-new-name').value = admin?.nama_lengkap || '';
+    $('admin-new-email').value = admin?.email || '';
+    $('admin-new-name').required = !isEdit;
+    $('admin-new-email').required = !isEdit;
+    $('admin-new-whatsapp').value = admin?.no_whatsapp || '';
+    $('admin-new-password').required = !isEdit;
+    $('admin-new-password-label').textContent = isEdit ? 'Password baru (opsional)' : 'Password awal *';
+    $('admin-password-edit-hint').classList.toggle('hidden', !isEdit);
     showAlert('admin-form-error', '');
     $('admin-modal').classList.remove('hidden');
   }
 
   async function handleAdminSubmit(e) {
     e.preventDefault();
-    const payload = {
-      nama_lengkap: $('admin-new-name').value.trim(),
-      email: $('admin-new-email').value.trim().toLowerCase(),
-      no_whatsapp: $('admin-new-whatsapp').value.trim(),
-      password: $('admin-new-password').value,
-    };
-    if (!payload.nama_lengkap || !payload.email || !payload.no_whatsapp || !payload.password) {
+    const isEdit = state.editingAdminId !== null;
+    const no_whatsapp = $('admin-new-whatsapp').value.trim();
+    const password = $('admin-new-password').value;
+    const payload = isEdit
+      ? { no_whatsapp, ...(password ? { password } : {}) }
+      : {
+        nama_lengkap: $('admin-new-name').value.trim(),
+        email: $('admin-new-email').value.trim().toLowerCase(),
+        no_whatsapp,
+        password,
+      };
+    if (!payload.no_whatsapp || (!isEdit && (!payload.nama_lengkap || !payload.email || !payload.password))) {
       showAlert('admin-form-error', 'Lengkapi semua kolom yang wajib diisi.');
+      return;
+    }
+    if (password && password.length < 6) {
+      showAlert('admin-form-error', 'Password minimal 6 karakter.');
       return;
     }
 
     const btn = $('admin-save-btn');
     btn.disabled = true;
     try {
-      const res = await apiRequest('/users/admins', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+      const res = await apiRequest(
+        isEdit ? `/users/admins/${state.editingAdminId}` : '/users/admins',
+        {
+          method: isEdit ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
       closeModal('admin-modal');
       await loadAdmins();
       showToast(res.message, 'success');
@@ -2381,7 +2411,7 @@
     $('category-form').addEventListener('submit', handleCategorySubmit);
     $('member-add-btn').addEventListener('click', () => openMemberModal(null));
     $('member-form').addEventListener('submit', handleMemberSubmit);
-    $('admin-add-btn').addEventListener('click', openAdminModal);
+    $('admin-add-btn').addEventListener('click', () => openAdminModal());
     $('admin-form').addEventListener('submit', handleAdminSubmit);
     $('store-profile-form').addEventListener('submit', handleStoreProfileSubmit);
     $('store-profile-photo-input').addEventListener('change', (event) => {
@@ -2563,6 +2593,13 @@
 
     // Global delegated clicks
     document.addEventListener('click', (e) => {
+      const editAdminBtn = e.target.closest('[data-edit-admin]');
+      if (editAdminBtn) {
+        const admin = state.admins.find((item) => item.id === Number(editAdminBtn.dataset.editAdmin));
+        if (admin) openAdminModal(admin);
+        return;
+      }
+
       const servicePdfBtn = e.target.closest('[data-download-service-pdf]');
       if (servicePdfBtn) {
         downloadServicePdf(servicePdfBtn.dataset.downloadServicePdf, servicePdfBtn.dataset.downloadFilename);

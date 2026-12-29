@@ -95,14 +95,19 @@ Admin menggunakan tabel `users` dengan `role='admin'`. Ganti password melalui to
 ```bash
 cd mobile
 npm install
+```
+
+Salin `mobile/.env.example` sebagai `mobile/.env` sebelum menjalankan aplikasi (PowerShell: `Copy-Item .env.example .env`; macOS/Linux: `cp .env.example .env`).
+
+URL REST API mobile diatur melalui `EXPO_PUBLIC_API_URL` dalam `mobile/.env`. Nilai contoh yang disediakan adalah `https://laptop.skom.id`; sesuaikan untuk lingkungan lokal. Variabel `EXPO_PUBLIC_` akan disertakan dalam bundle aplikasi, jadi jangan masukkan kredensial atau rahasia ke dalamnya. Restart Expo setelah mengubah `.env`.
+
+```bash
 npx expo start
 ```
 
 Tekan `a` untuk membuka di Android Emulator atau scan QR code dengan aplikasi **Expo Go** di HP Android fisik.
 
-> **Penting (Koneksi API dari HP):**
-> - Di **Android Emulator**, URL default sudah otomatis `http://10.0.2.2:5000`.
-> - Di **HP fisik (Wi-Fi yang sama)**, buka tab **Member -> Server REST API -> Ubah**, lalu isi IP LAN komputer Anda, contoh: `http://192.168.1.10:5000`.
+> Untuk pengembangan lokal, atur `EXPO_PUBLIC_API_URL` di `mobile/.env` ke alamat server backend yang bisa diakses dari perangkat. Contoh: `http://10.0.2.2:5000` untuk Android Emulator atau `http://IP_PC:5000` untuk HP fisik pada Wi-Fi yang sama.
 
 ## 3A. Setup & Menjalankan Portal Admin Web
 
@@ -123,7 +128,7 @@ Portal admin menyediakan manajemen:
 - Produk, termasuk pencarian, filter, stok, tambah/edit/hapus, dan galeri hingga 10 foto.
 - Pesanan, termasuk filter status, detail pembeli, bukti transfer, verifikasi, pemrosesan, penyelesaian, dan pembatalan.
 - Forum konsultasi, termasuk pencarian, perubahan status diskusi, dan balasan sebagai admin.
-- Akun admin, termasuk membuat admin baru dan mengganti password akun yang sedang digunakan.
+- Akun admin, termasuk membuat admin baru serta mengubah nomor WhatsApp dan password admin dari tabel Manajemen Admin.
 
 ## 4. Daftar Endpoint REST API
 
@@ -142,6 +147,7 @@ Portal admin menyediakan manajemen:
 - `DELETE /api/users/:id` *(Admin)* — Nonaktifkan member secara soft-delete agar riwayat transaksi terjaga
 - `GET /api/users/admins` *(Admin)* — Daftar akun administrator
 - `POST /api/users/admins` *(Admin)* — Membuat akun admin aktif dengan password tersimpan sebagai hash
+- `PUT /api/users/admins/:id` *(Admin)* — Mengubah nomor WhatsApp admin dan password baru opsional
 
 ### Produk (`/api/products`)
 - `GET /api/products?search=&kategori=&sort=` — Katalog produk, pencarian & filter

@@ -1,0 +1,1 @@
+rm -f ~/nodevenv/mobileapp/.lock ~/nodevenv/mobileapp/*/.lock

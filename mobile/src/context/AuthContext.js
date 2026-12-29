@@ -2,10 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import api, {
   TOKEN_STORAGE_KEY,
-  initApiConfig,
   setUnauthorizedHandler,
-  getServerUrl,
-  updateServerUrl,
 } from '../services/api';
 
 const AuthContext = createContext(null);
@@ -14,7 +11,6 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [serverUrl, setServerUrl] = useState(getServerUrl());
 
   const clearSession = useCallback(async () => {
     await AsyncStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -30,9 +26,6 @@ export function AuthProvider({ children }) {
 
     async function bootstrap() {
       try {
-        const initializedUrl = await initApiConfig();
-        setServerUrl(initializedUrl);
-
         const savedToken = await AsyncStorage.getItem(TOKEN_STORAGE_KEY);
         if (savedToken) {
           setToken(savedToken);
@@ -80,26 +73,18 @@ export function AuthProvider({ children }) {
     await clearSession();
   }, [clearSession]);
 
-  const changeServerUrl = useCallback(async (url) => {
-    const updated = await updateServerUrl(url);
-    setServerUrl(updated);
-    return updated;
-  }, []);
-
   return (
     <AuthContext.Provider
       value={{
         user,
         token,
         loading,
-        serverUrl,
         isAuthenticated: Boolean(user && token),
         isAdmin: user?.role === 'admin',
         login,
         register,
         logout,
         refreshUser,
-        changeServerUrl,
       }}
     >
       {children}

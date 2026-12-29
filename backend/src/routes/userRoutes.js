@@ -4,6 +4,7 @@ const {
   getAdminAccounts,
   updateOwnProfilePhoto,
   createAdminAccount,
+  updateAdminAccount,
   createMember,
   updateMember,
   deleteMember,
@@ -18,6 +19,7 @@ router.use(verifyToken, requireAdmin);
 router.get('/admin/all', getAdminUsers);
 router.get('/admins', getAdminAccounts);
 router.post('/admins', createAdminAccount);
+router.put('/admins/:id', updateAdminAccount);
 router.post('/', createMember);
 router.put('/:id', updateMember);
 router.delete('/:id', deleteMember);

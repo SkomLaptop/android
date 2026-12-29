@@ -1,15 +1,11 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
 
 export const TOKEN_STORAGE_KEY = '@skomlaptop_token';
-export const API_URL_STORAGE_KEY = '@skomlaptop_api_url';
 
-// Default: 10.0.2.2 untuk Android Emulator, localhost untuk iOS/Web.
-// Untuk HP fisik via Wi-Fi, ubah menjadi IP LAN komputer (mis. http://192.168.1.10:5000)
-// langsung dari menu Member -> Pengaturan Server API.
-export const DEFAULT_SERVER_URL =
-  Platform.OS === 'android' ? 'http://192.168.100.55:5000' : 'http://localhost:5000';
+export const DEFAULT_SERVER_URL = (
+  process.env.EXPO_PUBLIC_API_URL || 'https://laptop.skom.id'
+).replace(/\/+$/, '');
 
 let currentServerUrl = DEFAULT_SERVER_URL;
 let unauthorizedHandler = null;
@@ -20,30 +16,6 @@ export function getServerUrl() {
 
 export function setUnauthorizedHandler(fn) {
   unauthorizedHandler = fn;
-}
-
-export async function initApiConfig() {
-  try {
-    const savedUrl = await AsyncStorage.getItem(API_URL_STORAGE_KEY);
-    if (savedUrl && savedUrl.startsWith('http')) {
-      currentServerUrl = savedUrl.replace(/\/+$/, '');
-      api.defaults.baseURL = `${currentServerUrl}/api`;
-    }
-  } catch {
-    // Gunakan default URL jika gagal membaca storage
-  }
-  return currentServerUrl;
-}
-
-export async function updateServerUrl(newUrl) {
-  const cleaned = String(newUrl || '').trim().replace(/\/+$/, '');
-  if (!cleaned.startsWith('http://') && !cleaned.startsWith('https://')) {
-    throw new Error('URL server harus diawali http:// atau https://');
-  }
-  currentServerUrl = cleaned;
-  api.defaults.baseURL = `${currentServerUrl}/api`;
-  await AsyncStorage.setItem(API_URL_STORAGE_KEY, currentServerUrl);
-  return currentServerUrl;
 }
 
 export function resolveImageUrl(pathOrUrl) {
@@ -120,7 +92,7 @@ export function getApiErrorMessage(err, fallback = 'Terjadi kesalahan. Silakan c
 }
 
 const api = axios.create({
-  baseURL: `${DEFAULT_SERVER_URL}/api`,
+  baseURL: `${currentServerUrl}/api`,
   timeout: 15000,
   headers: {
     Accept: 'application/json',
