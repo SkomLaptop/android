@@ -1,0 +1,8 @@
+masuk dalam folder mobile
+=============================
+1. npm install
+2. npm install -g eas-cli
+3. eas login
+4. Inisialisasi konfigurasi build: eas build:configure (buat profil di eas.json dengan "buildType": "apk" untuk Android).
+5. Jalankan build APK: eas build --platform android --profile preview.
+6. Setelah selesai, unduh file .apk dari tautan yang diberikan EAS
