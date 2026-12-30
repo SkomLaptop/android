@@ -59,7 +59,7 @@ function ensurePromoTable() {
   return promoTableSetupPromise;
 }
 
-async function ensureContentTables() {
+async function ensureArticleTables() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS articles (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -74,7 +74,6 @@ async function ensureContentTables() {
       INDEX idx_articles_created (created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
-  await ensurePromoTable();
   await pool.query(`
     CREATE TABLE IF NOT EXISTS article_images (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -132,7 +131,6 @@ function collectArticleFiles(req) {
 
 async function getPublishedArticles(req, res, next) {
   try {
-    await ensureContentTables();
     const search = String(req.query.search || '').trim();
     const params = [];
     let where = "WHERE status = 'published'";
@@ -154,7 +152,6 @@ async function getPublishedArticles(req, res, next) {
 
 async function getPublishedArticleById(req, res, next) {
   try {
-    await ensureContentTables();
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({ success: false, message: 'ID artikel tidak valid.' });
@@ -173,7 +170,6 @@ async function getPublishedArticleById(req, res, next) {
 
 async function getAdminArticles(req, res, next) {
   try {
-    await ensureContentTables();
     const search = String(req.query.search || '').trim();
     const params = [];
     let where = '';
@@ -196,7 +192,7 @@ async function getAdminArticles(req, res, next) {
 async function createArticle(req, res, next) {
   const uploaded = collectArticleFiles(req);
   try {
-    await ensureContentTables();
+    await ensureArticleTables();
     const judul = String(req.body.judul || '').trim();
     const isi = sanitizeArticleContent(req.body.isi || '');
     const ringkasan = String(req.body.ringkasan || '').trim();
@@ -235,7 +231,7 @@ async function createArticle(req, res, next) {
 async function updateArticle(req, res, next) {
   const uploaded = collectArticleFiles(req);
   try {
-    await ensureContentTables();
+    await ensureArticleTables();
     const id = Number(req.params.id);
     const [existing] = await pool.query('SELECT * FROM articles WHERE id=? LIMIT 1', [id]);
     if (!existing.length) {
@@ -332,7 +328,7 @@ function uploadInlineArticleImage(req, res) {
 
 async function deleteArticle(req, res, next) {
   try {
-    await ensureContentTables();
+    await ensureArticleTables();
     const id = Number(req.params.id);
     const [result] = await pool.query('DELETE FROM articles WHERE id=?', [id]);
     if (result.affectedRows === 0) return res.status(404).json({ success: false, message: 'Artikel tidak ditemukan.' });
@@ -344,7 +340,7 @@ async function deleteArticle(req, res, next) {
 
 async function getActivePromos(req, res, next) {
   try {
-    await ensureContentTables();
+    await ensurePromoTable();
     const [rows] = await pool.query(`
       SELECT pr.*
       FROM promos pr
@@ -361,7 +357,7 @@ async function getActivePromos(req, res, next) {
 
 async function getAdminPromos(req, res, next) {
   try {
-    await ensureContentTables();
+    await ensurePromoTable();
     const [rows] = await pool.query(`
       SELECT pr.*
       FROM promos pr
@@ -391,7 +387,7 @@ function parsePromoBody(body, existing = null) {
 async function createPromo(req, res, next) {
   const uploaded = req.file ? [req.file] : [];
   try {
-    await ensureContentTables();
+    await ensurePromoTable();
     const promo = parsePromoBody(req.body);
     if (!promo.nama || promo.diskon_persen < 0 || promo.diskon_nominal < 0) {
       removeUploadedFiles(uploaded);
@@ -414,7 +410,7 @@ async function createPromo(req, res, next) {
 async function updatePromo(req, res, next) {
   const uploaded = req.file ? [req.file] : [];
   try {
-    await ensureContentTables();
+    await ensurePromoTable();
     const id = Number(req.params.id);
     const [existing] = await pool.query('SELECT * FROM promos WHERE id=? LIMIT 1', [id]);
     if (!existing.length) {
@@ -441,7 +437,7 @@ async function updatePromo(req, res, next) {
 
 async function deletePromo(req, res, next) {
   try {
-    await ensureContentTables();
+    await ensurePromoTable();
     const id = Number(req.params.id);
     const [result] = await pool.query('DELETE FROM promos WHERE id=?', [id]);
     if (result.affectedRows === 0) return res.status(404).json({ success: false, message: 'Promo tidak ditemukan.' });

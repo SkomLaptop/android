@@ -68,6 +68,8 @@ mysql -u root -p < schema.sql
 
 ## 2. Setup & Menjalankan Backend (`/backend`)
 
+Backend memerlukan Node.js **22.12.0 atau lebih baru**. Di server online, periksa dengan `node --version` sebelum memasang dependensi dan menjalankan backend.
+
 ```bash
 cd backend
 npm install

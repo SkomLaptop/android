@@ -6,3 +6,31 @@ masuk dalam folder mobile
 4. Inisialisasi konfigurasi build: eas build:configure (buat profil di eas.json dengan "buildType": "apk" untuk Android).
 5. Jalankan build APK: eas build --platform android --profile preview.
 6. Setelah selesai, unduh file .apk dari tautan yang diberikan EAS
+
+Koneksi database : https://tidbcloud.com/
+=============================================
+mysql://45Pv2GBE7q2wWVJ.root:3OhXDivRGKxaDFi6@gateway01.ap-northeast-1.prod.aws.tidbcloud.com:4000/sys?ssl={"rejectUnauthorized":true}
+
+
+const pool = mysql.createPool({
+  host: process.env.DB_HOST || '127.0.0.1',
+  port: Number(process.env.DB_PORT || 3306),
+  user: process.env.DB_USER || 'root',
+  password: process.env.DB_PASSWORD || '',
+  database: process.env.DB_NAME || 'skomlaptop',
+  ssl: {
+    minVersion: 'TLSv1.2',
+    rejectUnauthorized: true
+  },
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0,
+  timezone: '+07:00',
+});
+
+#Koneksi DB Luar
+DB_HOST=gateway01.ap-northeast-1.prod.aws.tidbcloud.com
+DB_PORT=4000
+DB_USER=45Pv2GBE7q2wWVJ.root
+DB_PASSWORD=nTsN43KxVoPvsoMh
+DB_NAME=skomlaptop
