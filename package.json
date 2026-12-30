@@ -1,5 +1,6 @@
 {
   "dependencies": {
-    "expo": "^58.1.5"
+    "expo": "^58.1.5",
+    "sanitize-html": "^2.19.0"
   }
 }

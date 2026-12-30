@@ -128,6 +128,7 @@ Portal admin menyediakan manajemen:
 - Produk, termasuk pencarian, filter, stok, tambah/edit/hapus, dan galeri hingga 10 foto.
 - Pesanan, termasuk filter status, detail pembeli, bukti transfer, verifikasi, pemrosesan, penyelesaian, dan pembatalan.
 - Forum konsultasi, termasuk pencarian, perubahan status diskusi, dan balasan sebagai admin.
+- Artikel dengan editor format dasar, penyisipan gambar inline, serta foto sampul/galeri terpisah.
 - Akun admin, termasuk membuat admin baru serta mengubah nomor WhatsApp dan password admin dari tabel Manajemen Admin.
 
 ## 4. Daftar Endpoint REST API
@@ -176,9 +177,12 @@ Portal admin menyediakan manajemen:
 - `GET /api/articles?search=` — Daftar artikel yang sudah dipublikasikan untuk member
 - `GET /api/articles/:id` — Detail artikel yang dipublikasikan
 - `GET /api/articles/admin/all` *(Admin)* — Daftar seluruh artikel termasuk draft
+- `POST /api/articles/inline-image` *(Admin)* — Upload gambar untuk disisipkan pada isi artikel (`multipart/form-data` field `image`, JPG/PNG/WEBP maks. 5 MB); gambar isi tidak masuk ke galeri artikel
 - `POST /api/articles` *(Admin)* — Tambah artikel, mendukung upload hingga 10 foto dengan field multipart `fotos`
 - `PUT /api/articles/:id` *(Admin)* — Edit atau ubah status artikel serta urutan/hapus foto menggunakan `photo_order`
 - `DELETE /api/articles/:id` *(Admin)* — Hapus artikel
+
+Isi artikel portal admin disimpan sebagai HTML dengan format dasar (tebal, miring, garis bawah, judul bagian, daftar, dan kutipan). API membatasi tag dan gambar inline hanya ke file artikel yang diunggah.
 
 ### Promo (`/api/promos`)
 - `GET /api/promos` — Daftar promo aktif dan masih dalam periode berlaku

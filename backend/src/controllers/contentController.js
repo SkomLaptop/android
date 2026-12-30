@@ -1,5 +1,7 @@
 const pool = require('../config/db');
 const { getPublicUploadPath, removeUploadedFiles } = require('../config/upload');
+const path = require('path');
+const { hasArticleContent, sanitizeArticleContent } = require('../utils/articleContent');
 let promoTableSetupPromise = null;
 
 async function setupPromoTable() {
@@ -115,6 +117,10 @@ async function attachArticlePhotos(rows) {
   });
 }
 
+function sanitizeArticleRows(rows) {
+  return rows.map((row) => ({ ...row, isi: sanitizeArticleContent(row.isi) }));
+}
+
 function collectArticleFiles(req) {
   if (Array.isArray(req.files)) return req.files;
   if (!req.files || typeof req.files !== 'object') return [];
@@ -139,7 +145,7 @@ async function getPublishedArticles(req, res, next) {
        FROM articles ${where} ORDER BY created_at DESC, id DESC`,
       params
     );
-    const data = await attachArticlePhotos(rows);
+    const data = await attachArticlePhotos(sanitizeArticleRows(rows));
     return res.json({ success: true, data, total: data.length });
   } catch (err) {
     return next(err);
@@ -158,7 +164,7 @@ async function getPublishedArticleById(req, res, next) {
       [id]
     );
     if (!rows.length) return res.status(404).json({ success: false, message: 'Artikel tidak ditemukan.' });
-    const [data] = await attachArticlePhotos(rows);
+    const [data] = await attachArticlePhotos(sanitizeArticleRows(rows));
     return res.json({ success: true, data });
   } catch (err) {
     return next(err);
@@ -180,7 +186,7 @@ async function getAdminArticles(req, res, next) {
        FROM articles ${where} ORDER BY created_at DESC, id DESC`,
       params
     );
-    const data = await attachArticlePhotos(rows);
+    const data = await attachArticlePhotos(sanitizeArticleRows(rows));
     return res.json({ success: true, data, total: data.length });
   } catch (err) {
     return next(err);
@@ -192,10 +198,10 @@ async function createArticle(req, res, next) {
   try {
     await ensureContentTables();
     const judul = String(req.body.judul || '').trim();
-    const isi = String(req.body.isi || '').trim();
+    const isi = sanitizeArticleContent(req.body.isi || '');
     const ringkasan = String(req.body.ringkasan || '').trim();
     const status = String(req.body.status || 'draft').trim();
-    if (!judul || !isi) {
+    if (!judul || !hasArticleContent(isi)) {
       removeUploadedFiles(uploaded);
       return res.status(400).json({ success: false, message: 'Judul dan isi artikel wajib diisi.' });
     }
@@ -218,7 +224,7 @@ async function createArticle(req, res, next) {
       await pool.query('INSERT INTO article_images (article_id, gambar_url, urutan) VALUES ?', [values]);
     }
     const [rows] = await pool.query('SELECT * FROM articles WHERE id=? LIMIT 1', [result.insertId]);
-    const [data] = await attachArticlePhotos(rows);
+    const [data] = await attachArticlePhotos(sanitizeArticleRows(rows));
     return res.status(201).json({ success: true, message: 'Artikel berhasil ditambahkan.', data });
   } catch (err) {
     removeUploadedFiles(uploaded);
@@ -237,10 +243,12 @@ async function updateArticle(req, res, next) {
       return res.status(404).json({ success: false, message: 'Artikel tidak ditemukan.' });
     }
     const judul = req.body.judul !== undefined ? String(req.body.judul).trim() : existing[0].judul;
-    const isi = req.body.isi !== undefined ? String(req.body.isi).trim() : existing[0].isi;
+    const isi = req.body.isi !== undefined
+      ? sanitizeArticleContent(req.body.isi)
+      : sanitizeArticleContent(existing[0].isi);
     const ringkasan = req.body.ringkasan !== undefined ? String(req.body.ringkasan).trim() : (existing[0].ringkasan || '');
     const status = req.body.status !== undefined ? String(req.body.status).trim() : existing[0].status;
-    if (!judul || !isi || !['draft', 'published'].includes(status)) {
+    if (!judul || !hasArticleContent(isi) || !['draft', 'published'].includes(status)) {
       removeUploadedFiles(uploaded);
       return res.status(400).json({ success: false, message: 'Data artikel atau status tidak valid.' });
     }
@@ -291,12 +299,35 @@ async function updateArticle(req, res, next) {
       await pool.query('INSERT INTO article_images (article_id, gambar_url, urutan) VALUES ?', [values]);
     }
     const [rows] = await pool.query('SELECT * FROM articles WHERE id=? LIMIT 1', [id]);
-    const [data] = await attachArticlePhotos(rows);
+    const [data] = await attachArticlePhotos(sanitizeArticleRows(rows));
     return res.json({ success: true, message: 'Artikel berhasil diperbarui.', data });
   } catch (err) {
     removeUploadedFiles(uploaded);
     return next(err);
   }
+}
+
+function uploadInlineArticleImage(req, res) {
+  if (!req.file) {
+    return res.status(400).json({ success: false, message: 'Pilih gambar artikel yang akan diunggah.' });
+  }
+  const extension = path.extname(req.file.originalname || '').toLowerCase();
+  const mimeType = String(req.file.mimetype || '').toLowerCase();
+  const validTypes = {
+    'image/jpeg': ['.jpg', '.jpeg'],
+    'image/jpg': ['.jpg', '.jpeg'],
+    'image/png': ['.png'],
+    'image/webp': ['.webp'],
+  };
+  if (!validTypes[mimeType]?.includes(extension)) {
+    removeUploadedFiles([req.file]);
+    return res.status(400).json({ success: false, message: 'Format gambar tidak valid. Gunakan JPG, PNG, atau WEBP.' });
+  }
+  return res.status(201).json({
+    success: true,
+    message: 'Gambar isi artikel berhasil diunggah.',
+    data: { url: getPublicUploadPath('articles', req.file.filename) },
+  });
 }
 
 async function deleteArticle(req, res, next) {
@@ -425,6 +456,7 @@ module.exports = {
   getPublishedArticles,
   getPublishedArticleById,
   getAdminArticles,
+  uploadInlineArticleImage,
   createArticle,
   updateArticle,
   deleteArticle,

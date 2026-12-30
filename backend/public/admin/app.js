@@ -91,6 +91,9 @@
     articleFilters: { search: '' },
     editingArticleId: null,
     articlePhotos: [],
+    articleEditorSelection: null,
+    articleEditorSession: 0,
+    articleInlineImageUploading: false,
     promos: [],
     editingPromoId: null,
     categories: [],
@@ -864,11 +867,15 @@
       state.editingProductId = null;
     }
     if (modalId === 'article-modal') {
+      state.articleEditorSession += 1;
+      state.articleInlineImageUploading = false;
       for (const item of state.articlePhotos) {
         if (item.kind === 'new' && item.preview) URL.revokeObjectURL(item.preview);
       }
       state.articlePhotos = [];
       state.editingArticleId = null;
+      state.articleEditorSelection = null;
+      $('article-content').innerHTML = '';
     }
     if (modalId === 'service-history-modal') {
       state.editingServiceHistoryId = null;
@@ -1706,13 +1713,22 @@
 
   function openArticleModal(article = null) {
     state.editingArticleId = article?.id || null;
+    state.articleEditorSelection = null;
+    state.articleEditorSession += 1;
+    state.articleInlineImageUploading = false;
     $('article-modal-title').textContent = article ? 'Edit Artikel' : 'Tambah Artikel';
     $('article-save-btn').textContent = article ? 'Simpan Perubahan' : 'Simpan Artikel';
     $('article-title').value = article?.judul || '';
     $('article-summary').value = article?.ringkasan || '';
-    $('article-content').value = article?.isi || '';
+    $('article-content').innerHTML = article?.isi || '';
     $('article-status').value = article?.status || 'published';
     $('article-image').value = '';
+    $('article-inline-image').value = '';
+    $('article-inline-image').disabled = false;
+    $('article-save-btn').disabled = false;
+    const inlineImageButton = document.querySelector('[data-article-image-picker]');
+    inlineImageButton.disabled = false;
+    inlineImageButton.textContent = 'IMG Gambar';
     state.articlePhotos = (article?.fotos || (article?.gambar_url ? [article.gambar_url] : [])).map((url) => ({
       kind: 'existing',
       url,
@@ -1721,6 +1737,93 @@
     renderArticlePhotos();
     showAlert('article-form-error', '');
     $('article-modal').classList.remove('hidden');
+  }
+
+  function saveArticleEditorSelection() {
+    const editor = $('article-content');
+    const selection = window.getSelection();
+    if (selection?.rangeCount && editor.contains(selection.anchorNode)) {
+      state.articleEditorSelection = selection.getRangeAt(0).cloneRange();
+    }
+  }
+
+  function restoreArticleEditorSelection() {
+    const editor = $('article-content');
+    const selection = window.getSelection();
+    const range = state.articleEditorSelection;
+    if (selection && range && editor.contains(range.commonAncestorContainer)) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return true;
+    }
+    editor.focus();
+    return false;
+  }
+
+  async function insertArticleInlineImage(file) {
+    if (!file) return;
+    if (!ALLOWED_TYPES.has(file.type) || file.size > MAX_FILE_SIZE) {
+      showAlert(
+        'article-form-error',
+        file.size > MAX_FILE_SIZE
+          ? 'Ukuran gambar isi artikel maksimal 5 MB.'
+          : 'Format gambar tidak didukung. Gunakan JPG, PNG, atau WEBP.'
+      );
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('image', file);
+    const editorSession = state.articleEditorSession;
+    const imageButton = document.querySelector('[data-article-image-picker]');
+    state.articleInlineImageUploading = true;
+    $('article-save-btn').disabled = true;
+    imageButton.disabled = true;
+    imageButton.textContent = 'Mengunggah...';
+    try {
+      const response = await apiRequest('/articles/inline-image', {
+        method: 'POST',
+        body: formData,
+      });
+      if (editorSession !== state.articleEditorSession) return;
+      const imageUrl = safeUrl(response.data?.url);
+      if (!imageUrl.startsWith('/uploads/articles/')) {
+        throw new Error('Alamat gambar yang diterima tidak valid.');
+      }
+
+      const editor = $('article-content');
+      restoreArticleEditorSelection();
+      const selection = window.getSelection();
+      const image = document.createElement('img');
+      image.src = imageUrl;
+      image.alt = file.name.replace(/\.[^.]+$/, '').slice(0, 200);
+
+      if (selection?.rangeCount && editor.contains(selection.anchorNode)) {
+        const range = selection.getRangeAt(0);
+        range.deleteContents();
+        range.insertNode(image);
+        range.setStartAfter(image);
+        range.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      } else {
+        editor.appendChild(image);
+      }
+      editor.focus();
+      saveArticleEditorSelection();
+      showAlert('article-form-error', '');
+    } catch (err) {
+      if (editorSession === state.articleEditorSession) {
+        showAlert('article-form-error', err.message);
+      }
+    } finally {
+      if (editorSession === state.articleEditorSession) {
+        state.articleInlineImageUploading = false;
+        $('article-save-btn').disabled = false;
+        imageButton.disabled = false;
+        imageButton.textContent = 'IMG Gambar';
+      }
+    }
   }
 
   function renderArticlePhotos() {
@@ -1761,9 +1864,11 @@
 
   async function handleArticleSubmit(e) {
     e.preventDefault();
+    if (state.articleInlineImageUploading) return;
     const judul = $('article-title').value.trim();
-    const isi = $('article-content').value.trim();
-    if (!judul || !isi) {
+    const editor = $('article-content');
+    const isi = editor.innerHTML.trim();
+    if (!judul || (!editor.textContent.trim() && !editor.querySelector('img[src]'))) {
       showAlert('article-form-error', 'Judul dan isi artikel wajib diisi.');
       return;
     }
@@ -2396,6 +2501,42 @@
 
     $('article-add-btn').addEventListener('click', () => openArticleModal(null));
     $('article-form').addEventListener('submit', handleArticleSubmit);
+    $('article-content').addEventListener('input', saveArticleEditorSelection);
+    $('article-content').addEventListener('keyup', saveArticleEditorSelection);
+    $('article-content').addEventListener('mouseup', saveArticleEditorSelection);
+    $('article-content').addEventListener('paste', (event) => {
+      event.preventDefault();
+      const text = event.clipboardData?.getData('text/plain') || '';
+      document.execCommand('insertText', false, text);
+      saveArticleEditorSelection();
+    });
+    document.querySelectorAll('[data-article-command]').forEach((button) => {
+      button.addEventListener('mousedown', (event) => {
+        event.preventDefault();
+        saveArticleEditorSelection();
+      });
+      button.addEventListener('click', () => {
+        restoreArticleEditorSelection();
+        document.execCommand(
+          button.dataset.articleCommand,
+          false,
+          button.dataset.articleValue || null
+        );
+        $('article-content').focus();
+        saveArticleEditorSelection();
+      });
+    });
+    const articleImagePicker = document.querySelector('[data-article-image-picker]');
+    articleImagePicker.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      saveArticleEditorSelection();
+    });
+    articleImagePicker.addEventListener('click', () => $('article-inline-image').click());
+    $('article-inline-image').addEventListener('change', (event) => {
+      const [file] = event.target.files || [];
+      insertArticleInlineImage(file);
+      event.target.value = '';
+    });
     $('article-image').addEventListener('change', (e) => {
       addArticleFiles(e.target.files);
       e.target.value = '';
