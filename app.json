@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "07e11e29-cd74-4414-ac12-717a87a4d48f"
+      }
+    },
+    "android": {
+      "package": "com.skomlaptop.skomlaptop"
+    }
+  }
+}
