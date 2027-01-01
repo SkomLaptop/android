@@ -37,7 +37,8 @@
         {
           "photosPermission": "SkomLaptop memerlukan akses galeri untuk memilih gambar produk, bukti transfer, dan lampiran konsultasi."
         }
-      ]
+      ],
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": false

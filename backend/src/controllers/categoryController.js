@@ -1,7 +1,5 @@
 const pool = require('../config/db');
 
-const DEFAULT_CATEGORIES = ['Gaming', 'Ultrabook', 'Office', 'Workstation', 'Aksesoris', 'Sparepart'];
-
 async function ensureCategoriesTable() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS categories (
@@ -13,12 +11,6 @@ async function ensureCategoriesTable() {
       INDEX idx_categories_aktif (aktif)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
-  for (const nama of DEFAULT_CATEGORIES) {
-    await pool.query(
-      'INSERT IGNORE INTO categories (nama, aktif) VALUES (?, 1)',
-      [nama]
-    );
-  }
 }
 
 async function getCategories(req, res, next) {
@@ -91,9 +83,18 @@ async function deleteCategory(req, res, next) {
     const id = Number(req.params.id);
     const [existing] = await pool.query('SELECT nama FROM categories WHERE id=? LIMIT 1', [id]);
     if (!existing.length) return res.status(404).json({ success: false, message: 'Kategori tidak ditemukan.' });
-    await pool.query('UPDATE products SET kategori=? WHERE kategori=?', ['Aksesoris', existing[0].nama]);
+    const [products] = await pool.query(
+      'SELECT id FROM products WHERE kategori=? LIMIT 1',
+      [existing[0].nama]
+    );
+    if (products.length) {
+      return res.status(409).json({
+        success: false,
+        message: 'Kategori masih digunakan produk. Ubah kategori produk sebelum menghapusnya.',
+      });
+    }
     await pool.query('DELETE FROM categories WHERE id=?', [id]);
-    return res.json({ success: true, message: 'Kategori berhasil dihapus. Produk dipindahkan ke Aksesoris.' });
+    return res.json({ success: true, message: 'Kategori berhasil dihapus.' });
   } catch (err) {
     return next(err);
   }

@@ -5,7 +5,6 @@
   const MAX_PHOTOS = 10;
   const MAX_FILE_SIZE = 5 * 1024 * 1024;
   const ALLOWED_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
-  const DEFAULT_CATEGORIES = ['Gaming', 'Ultrabook', 'Office', 'Workstation', 'Aksesoris', 'Sparepart'];
   const konsultasiImageObjectUrls = new Set();
 
   const ORDER_STATUS_META = {
@@ -20,6 +19,12 @@
     terbuka: { label: 'Terbuka', badge: 'badge-sky' },
     selesai: { label: 'Selesai', badge: 'badge-emerald' },
   };
+
+  const REGULATION_TYPE_META = [
+    { value: 'ketentuan_layanan', label: 'Ketentuan Layanan' },
+    { value: 'hapus_akun', label: 'Hapus Akun' },
+    { value: 'kebijakan_privasi', label: 'Kebijakan Privasi' },
+  ];
 
   const PAGE_META = {
     dashboard: {
@@ -45,6 +50,14 @@
     artikel: {
       title: 'Manajemen Artikel',
       subtitle: 'Tambah, edit, publikasikan, dan hapus artikel member',
+    },
+    rekening: {
+      title: 'Master Rekening Bank',
+      subtitle: 'Kelola rekening tujuan transfer yang ditampilkan saat checkout',
+    },
+    regulasi: {
+      title: 'Manajemen Regulasi',
+      subtitle: 'Kelola dokumen Ketentuan Layanan, Hapus Akun, dan Kebijakan Privasi',
     },
     promo: {
       title: 'Manajemen Promo',
@@ -75,7 +88,8 @@
 
     products: [],
     allProductsForStats: [],
-    categories: [...DEFAULT_CATEGORIES],
+    categories: [],
+    productCategories: [],
     productFilters: { search: '', kategori: 'Semua', sort: 'terbaru' },
 
     orders: [],
@@ -94,6 +108,11 @@
     articleEditorSelection: null,
     articleEditorSession: 0,
     articleInlineImageUploading: false,
+    bankAccounts: [],
+    editingBankAccountId: null,
+    regulations: [],
+    editingRegulationType: null,
+    regulationEditorSelection: null,
     promos: [],
     editingPromoId: null,
     categories: [],
@@ -322,7 +341,7 @@
     const res = await apiRequest('/products');
     state.allProductsForStats = res.data || [];
     const serverCats = res.categories || [];
-    state.categories = Array.from(new Set([...DEFAULT_CATEGORIES, ...serverCats]));
+    state.productCategories = Array.from(new Set(serverCats));
     renderCategoryOptions();
   }
 
@@ -391,6 +410,18 @@
     const res = await apiRequest(`/articles/admin/all${qs ? `?${qs}` : ''}`);
     state.articles = res.data || [];
     renderArticlesTable();
+  }
+
+  async function loadBankAccounts() {
+    const res = await apiRequest('/bank-accounts/admin/all');
+    state.bankAccounts = res.data || [];
+    renderBankAccountsTable();
+  }
+
+  async function loadRegulations() {
+    const res = await apiRequest('/regulations/admin/all');
+    state.regulations = res.data || [];
+    renderRegulationsTable();
   }
 
   async function loadPromos() {
@@ -577,6 +608,8 @@
         loadServiceHistory(),
         loadKonsultasiPosts(),
         loadArticles(),
+        loadBankAccounts(),
+        loadRegulations(),
         loadPromos(),
         loadCategories(),
         loadMembers(),
@@ -713,18 +746,32 @@
   function renderCategoryOptions() {
     const filterEl = $('product-category-filter');
     const currentFilter = state.productFilters.kategori || 'Semua';
-    filterEl.innerHTML = ['Semua', ...state.categories]
+    const filterCategories = ['Semua', ...state.productCategories];
+    if (!filterCategories.includes(currentFilter)) {
+      state.productFilters.kategori = 'Semua';
+    }
+    filterEl.innerHTML = filterCategories
       .map(
         (cat) =>
-          `<option value="${escapeHtml(cat)}" ${cat === currentFilter ? 'selected' : ''}>${
+          `<option value="${escapeHtml(cat)}" ${cat === state.productFilters.kategori ? 'selected' : ''}>${
             cat === 'Semua' ? 'Semua Kategori' : escapeHtml(cat)
           }</option>`
       )
       .join('');
 
-    $('kategori-presets').innerHTML = state.categories
-      .map((cat) => `<option value="${escapeHtml(cat)}"></option>`)
-      .join('');
+    const productCategoryEl = $('prod-kategori');
+    const currentProductCategory = productCategoryEl.value;
+    productCategoryEl.innerHTML = [
+      '<option value="">Pilih kategori</option>',
+      ...state.productCategories.map(
+        (cat) => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`
+      ),
+    ].join('');
+    productCategoryEl.value = state.productCategories.includes(currentProductCategory)
+      ? currentProductCategory
+      : '';
+    productCategoryEl.disabled = state.productCategories.length === 0;
+
   }
 
   function renderProductsTable() {
@@ -832,7 +879,9 @@
       $('product-modal-title').textContent = `Edit Produk: ${product.nama_produk}`;
       $('product-save-btn').textContent = 'Simpan Perubahan';
       $('prod-nama').value = product.nama_produk || '';
-      $('prod-kategori').value = product.kategori || DEFAULT_CATEGORIES[0];
+      $('prod-kategori').value = state.productCategories.includes(product.kategori)
+        ? product.kategori
+        : '';
       $('prod-stok').value = String(product.stok ?? 0);
       $('prod-harga').value = String(Math.round(Number(product.harga || 0)));
       $('prod-deskripsi').value = product.deskripsi || '';
@@ -847,7 +896,7 @@
       $('product-modal-title').textContent = 'Tambah Produk Baru';
       $('product-save-btn').textContent = 'Simpan Produk';
       $('prod-nama').value = '';
-      $('prod-kategori').value = DEFAULT_CATEGORIES[0];
+      $('prod-kategori').value = state.productCategories[0] || '';
       $('prod-stok').value = '5';
       $('prod-harga').value = '';
       $('prod-deskripsi').value = '';
@@ -978,6 +1027,10 @@
 
     if (!nama || !kategori || !Number.isFinite(harga) || harga < 0) {
       showAlert('product-form-error', 'Nama produk, kategori, dan harga valid wajib diisi.');
+      return;
+    }
+    if (!state.productCategories.includes(kategori)) {
+      showAlert('product-form-error', 'Pilih kategori aktif yang tersedia di tabel kategori.');
       return;
     }
     if (!Number.isInteger(stok) || stok < 0) {
@@ -1924,6 +1977,209 @@
     });
   }
 
+  // ---------- BANK ACCOUNT MASTER ----------
+  function renderBankAccountsTable() {
+    const wrap = $('bank-accounts-table-wrap');
+    if (!state.bankAccounts.length) {
+      wrap.innerHTML = '<div class="empty-state">Belum ada rekening tujuan.</div>';
+      return;
+    }
+    wrap.innerHTML = `
+      <table>
+        <thead><tr><th>Bank</th><th>Nomor Rekening</th><th>Atas Nama</th><th>Kode Bank</th><th>Aksi</th></tr></thead>
+        <tbody>
+          ${state.bankAccounts.map((account) => `
+            <tr>
+              <td>${escapeHtml(account.bank)}</td>
+              <td>${escapeHtml(account.nomor_rekening)}</td>
+              <td>${escapeHtml(account.atas_nama)}</td>
+              <td>${escapeHtml(account.kode_bank || '-')}</td>
+              <td><div class="actions-cell">
+                <button type="button" class="btn btn-secondary btn-xs" data-edit-bank-account="${account.id}">Edit</button>
+                <button type="button" class="btn btn-danger-soft btn-xs" data-delete-bank-account="${account.id}">Hapus</button>
+              </div></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function openBankAccountModal(account = null) {
+    state.editingBankAccountId = account?.id || null;
+    $('bank-account-modal-title').textContent = account ? 'Edit Rekening' : 'Tambah Rekening';
+    $('bank-account-save-btn').textContent = account ? 'Simpan Perubahan' : 'Simpan Rekening';
+    $('bank-account-bank').value = account?.bank || '';
+    $('bank-account-number').value = account?.nomor_rekening || '';
+    $('bank-account-holder').value = account?.atas_nama || '';
+    $('bank-account-code').value = account?.kode_bank || '';
+    showAlert('bank-account-form-error', '');
+    $('bank-account-modal').classList.remove('hidden');
+  }
+
+  async function handleBankAccountSubmit(event) {
+    event.preventDefault();
+    const account = {
+      bank: $('bank-account-bank').value.trim(),
+      nomor_rekening: $('bank-account-number').value.trim(),
+      atas_nama: $('bank-account-holder').value.trim(),
+      kode_bank: $('bank-account-code').value.trim(),
+    };
+    if (!account.bank || !account.nomor_rekening || !account.atas_nama) {
+      showAlert('bank-account-form-error', 'Nama bank, nomor rekening, dan nama pemilik wajib diisi.');
+      return;
+    }
+    const isEdit = state.editingBankAccountId !== null;
+    const button = $('bank-account-save-btn');
+    button.disabled = true;
+    try {
+      const response = await apiRequest(
+        isEdit ? `/bank-accounts/${state.editingBankAccountId}` : '/bank-accounts',
+        {
+          method: isEdit ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(account),
+        }
+      );
+      closeModal('bank-account-modal');
+      showToast(response.message || 'Rekening berhasil disimpan.', 'success');
+      await loadBankAccounts();
+    } catch (err) {
+      showAlert('bank-account-form-error', err.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function confirmDeleteBankAccount(id) {
+    const account = state.bankAccounts.find((item) => Number(item.id) === id);
+    openConfirm({
+      title: 'Hapus Rekening?',
+      message: `Rekening ${account?.bank || ''} ${account?.nomor_rekening || ''} tidak lagi ditampilkan sebagai tujuan transfer.`,
+      okText: 'Ya, Hapus',
+      onConfirm: async () => {
+        const response = await apiRequest(`/bank-accounts/${id}`, { method: 'DELETE' });
+        showToast(response.message || 'Rekening berhasil dihapus.', 'success');
+        await loadBankAccounts();
+      },
+    });
+  }
+
+  // ---------- REGULATION MASTER ----------
+  function renderRegulationsTable() {
+    const wrap = $('regulations-table-wrap');
+    const regulationsByType = new Map(state.regulations.map((item) => [item.jenis, item]));
+    $('regulation-add-btn').disabled = state.regulations.length >= REGULATION_TYPE_META.length;
+    wrap.innerHTML = `
+      <table>
+        <thead><tr><th>Jenis</th><th>Nama Regulasi</th><th>Tanggal Diperbarui</th><th>Aksi</th></tr></thead>
+        <tbody>
+          ${REGULATION_TYPE_META.map((type) => {
+            const item = regulationsByType.get(type.value);
+            return `
+              <tr>
+                <td>${type.label}</td>
+                <td>${item ? escapeHtml(item.nama) : '<span class="muted-text">Belum diisi</span>'}</td>
+                <td class="muted-text">${item ? escapeHtml(String(item.tanggal_diperbarui).slice(0, 10)) : '-'}</td>
+                <td><div class="actions-cell">
+                  ${item
+                    ? `<button type="button" class="btn btn-secondary btn-xs" data-edit-regulation="${item.jenis}">Edit</button><button type="button" class="btn btn-danger-soft btn-xs" data-delete-regulation="${item.jenis}">Hapus</button>`
+                    : `<button type="button" class="btn btn-primary btn-xs" data-add-regulation="${type.value}">Tambah</button>`}
+                </div></td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function openRegulationModal(regulation = null, initialType = '') {
+    state.editingRegulationType = regulation?.jenis || null;
+    state.regulationEditorSelection = null;
+    $('regulation-modal-title').textContent = regulation ? 'Edit Regulasi' : 'Tambah Regulasi';
+    $('regulation-save-btn').textContent = regulation ? 'Simpan Perubahan' : 'Simpan Regulasi';
+    $('regulation-type').value = regulation?.jenis || initialType || REGULATION_TYPE_META
+      .find((type) => !state.regulations.some((item) => item.jenis === type.value))?.value || '';
+    $('regulation-type').disabled = Boolean(regulation);
+    $('regulation-name').value = regulation?.nama || '';
+    $('regulation-updated').value = regulation?.tanggal_diperbarui
+      ? String(regulation.tanggal_diperbarui).slice(0, 10)
+      : new Date().toISOString().slice(0, 10);
+    $('regulation-content').innerHTML = regulation?.isi || '';
+    showAlert('regulation-form-error', '');
+    $('regulation-modal').classList.remove('hidden');
+  }
+
+  function saveRegulationEditorSelection() {
+    const editor = $('regulation-content');
+    const selection = window.getSelection();
+    if (selection?.rangeCount && editor.contains(selection.anchorNode)) {
+      state.regulationEditorSelection = selection.getRangeAt(0).cloneRange();
+    }
+  }
+
+  function restoreRegulationEditorSelection() {
+    const selection = window.getSelection();
+    const range = state.regulationEditorSelection;
+    if (selection && range && $('regulation-content').contains(range.commonAncestorContainer)) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return;
+    }
+    $('regulation-content').focus();
+  }
+
+  async function handleRegulationSubmit(event) {
+    event.preventDefault();
+    const isi = $('regulation-content').innerHTML.trim();
+    const payload = {
+      jenis: $('regulation-type').value,
+      nama: $('regulation-name').value.trim(),
+      tanggal_diperbarui: $('regulation-updated').value,
+      isi,
+    };
+    const editorText = $('regulation-content').textContent.trim();
+    if (!payload.nama || !payload.tanggal_diperbarui || !editorText) {
+      showAlert('regulation-form-error', 'Nama, tanggal diperbarui, dan isi regulasi wajib diisi.');
+      return;
+    }
+    const isEdit = state.editingRegulationType !== null;
+    const button = $('regulation-save-btn');
+    button.disabled = true;
+    try {
+      const response = await apiRequest(
+        isEdit ? `/regulations/${state.editingRegulationType}` : '/regulations',
+        {
+          method: isEdit ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
+      closeModal('regulation-modal');
+      showToast(response.message || 'Regulasi berhasil disimpan.', 'success');
+      await loadRegulations();
+    } catch (err) {
+      showAlert('regulation-form-error', err.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function confirmDeleteRegulation(type) {
+    const regulation = state.regulations.find((item) => item.jenis === type);
+    openConfirm({
+      title: 'Hapus Regulasi?',
+      message: `Regulasi "${regulation?.nama || type}" tidak lagi dapat dibaca member sampai dibuat kembali.`,
+      okText: 'Ya, Hapus',
+      onConfirm: async () => {
+        const response = await apiRequest(`/regulations/${type}`, { method: 'DELETE' });
+        showToast(response.message || 'Regulasi berhasil dihapus.', 'success');
+        await loadRegulations();
+      },
+    });
+  }
+
   // ---------- PROMOS ----------
   function renderPromosTable() {
     const wrap = $('promos-table-wrap');
@@ -2103,14 +2359,18 @@
     const category = state.categories.find((item) => item.id === id);
     openConfirm({
       title: 'Hapus Kategori?',
-      message: `Kategori "${category?.nama || ''}" akan dihapus. Produk dalam kategori ini dipindahkan ke Aksesoris.`,
+      message: `Kategori "${category?.nama || ''}" tidak dapat dihapus selama masih digunakan produk.`,
       okText: 'Ya, Hapus',
       onConfirm: async () => {
-        await apiRequest(`/categories/${id}`, { method: 'DELETE' });
-        showToast('Kategori berhasil dihapus.', 'success');
-        await Promise.all([loadCategories(), loadAllProductsStats(), loadProducts()]);
-        renderCategoryOptions();
-        renderDashboard();
+        try {
+          await apiRequest(`/categories/${id}`, { method: 'DELETE' });
+          showToast('Kategori berhasil dihapus.', 'success');
+          await Promise.all([loadCategories(), loadAllProductsStats(), loadProducts()]);
+          renderCategoryOptions();
+          renderDashboard();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
       },
     });
   }
@@ -2546,6 +2806,62 @@
       clearTimeout(searchDebounce);
       searchDebounce = setTimeout(() => loadArticles().catch(() => {}), 260);
     });
+    $('bank-account-add-btn').addEventListener('click', () => openBankAccountModal());
+    $('bank-account-form').addEventListener('submit', handleBankAccountSubmit);
+    $('bank-accounts-table-wrap').addEventListener('click', (event) => {
+      const editButton = event.target.closest('[data-edit-bank-account]');
+      if (editButton) {
+        const account = state.bankAccounts.find((item) => Number(item.id) === Number(editButton.dataset.editBankAccount));
+        if (account) openBankAccountModal(account);
+        return;
+      }
+      const deleteButton = event.target.closest('[data-delete-bank-account]');
+      if (deleteButton) confirmDeleteBankAccount(Number(deleteButton.dataset.deleteBankAccount));
+    });
+
+    $('regulation-add-btn').addEventListener('click', () => openRegulationModal());
+    $('regulation-form').addEventListener('submit', handleRegulationSubmit);
+    $('regulations-table-wrap').addEventListener('click', (event) => {
+      const editButton = event.target.closest('[data-edit-regulation]');
+      if (editButton) {
+        const regulation = state.regulations.find((item) => item.jenis === editButton.dataset.editRegulation);
+        if (regulation) openRegulationModal(regulation);
+        return;
+      }
+      const addButton = event.target.closest('[data-add-regulation]');
+      if (addButton) {
+        openRegulationModal(null, addButton.dataset.addRegulation);
+        return;
+      }
+      const deleteButton = event.target.closest('[data-delete-regulation]');
+      if (deleteButton) confirmDeleteRegulation(deleteButton.dataset.deleteRegulation);
+    });
+    $('regulation-content').addEventListener('input', saveRegulationEditorSelection);
+    $('regulation-content').addEventListener('keyup', saveRegulationEditorSelection);
+    $('regulation-content').addEventListener('mouseup', saveRegulationEditorSelection);
+    $('regulation-content').addEventListener('paste', (event) => {
+      event.preventDefault();
+      const text = event.clipboardData?.getData('text/plain') || '';
+      document.execCommand('insertText', false, text);
+      saveRegulationEditorSelection();
+    });
+    document.querySelectorAll('[data-regulation-command]').forEach((button) => {
+      button.addEventListener('mousedown', (event) => {
+        event.preventDefault();
+        saveRegulationEditorSelection();
+      });
+      button.addEventListener('click', () => {
+        restoreRegulationEditorSelection();
+        document.execCommand(
+          button.dataset.regulationCommand,
+          false,
+          button.dataset.regulationValue || null
+        );
+        $('regulation-content').focus();
+        saveRegulationEditorSelection();
+      });
+    });
+
     $('promo-add-btn').addEventListener('click', () => openPromoModal(null));
     $('promo-form').addEventListener('submit', handlePromoSubmit);
     $('category-add-btn').addEventListener('click', () => openCategoryModal(null));

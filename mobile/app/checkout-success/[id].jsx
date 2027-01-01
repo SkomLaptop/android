@@ -11,7 +11,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import api, { resolveImageUrl, getApiErrorMessage } from '../../src/services/api';
-import { formatRupiah, formatOrderCode, REKENING_FALLBACK } from '../../src/utils/format';
+import { formatRupiah, formatOrderCode } from '../../src/utils/format';
 import { pickImageFromGallery, buildImageFormPart } from '../../src/utils/imagePicker';
 import { BankAccountCard } from '../../src/components/BankAccountCard';
 import { StatusBadge } from '../../src/components/StatusBadge';
@@ -21,7 +21,7 @@ export default function CheckoutSuccessScreen() {
   const router = useRouter();
 
   const [order, setOrder] = useState(null);
-  const [rekeningList, setRekeningList] = useState(REKENING_FALLBACK);
+  const [rekeningList, setRekeningList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedAsset, setSelectedAsset] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -135,8 +135,16 @@ export default function CheckoutSuccessScreen() {
         </View>
 
         {rekeningList.map((acc) => (
-          <BankAccountCard key={acc.bank} account={acc} />
+          <BankAccountCard
+            key={acc.id || `${acc.bank}-${acc.nomor_rekening}`}
+            account={acc}
+          />
         ))}
+        {rekeningList.length === 0 ? (
+          <Text className="text-slate-500 text-xs leading-5">
+            Belum ada rekening tujuan yang tersedia. Silakan hubungi admin sebelum melakukan pembayaran.
+          </Text>
+        ) : null}
 
         <Text className="text-slate-500 text-[11px] leading-4 mt-1">
           Pastikan nominal transfer sesuai hingga digit terakhir untuk mempercepat verifikasi admin.

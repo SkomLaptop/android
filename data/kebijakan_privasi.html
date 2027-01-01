@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kebijakan Privasi - Skom Laptop</title>
+  <style>
+    :root {
+      --primary-color: #1a56db;
+      --text-color: #1f2937;
+      --muted-color: #6b7280;
+      --bg-color: #f9fafb;
+      --card-bg: #ffffff;
+      --border-color: #e5e7eb;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      line-height: 1.7;
+      padding: 24px 16px;
+    }
+
+    .container {
+      position: relative;
+      max-width: 800px;
+      margin: 0 auto;
+      background-color: var(--card-bg);
+      padding: 36px 32px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      overflow: hidden;
+    }
+
+    /* Lapisan Watermark Gambar */
+    .watermark {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 900px;
+      height: 600px;
+      background-image: url('watermark.jpg');
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: contain;
+      opacity: 0.06;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .content-wrapper {
+      position: relative;
+      z-index: 1;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 22px;
+      margin-bottom: 24px;
+    }
+
+    .app-logo {
+      width: 99px;
+      height: 99px;
+      object-fit: contain;
+      border-radius: 14px;
+      border: 1px solid var(--border-color);
+      background-color: #ffffff;
+      padding: 4px;
+      flex-shrink: 0;
+    }
+
+    .header-text h1 {
+      font-size: 1.65rem;
+      color: #111827;
+      margin-bottom: 4px;
+      line-height: 1.3;
+    }
+
+    .last-updated {
+      font-size: 0.9rem;
+      color: var(--muted-color);
+    }
+
+    h2 {
+      font-size: 1.2rem;
+      color: var(--primary-color);
+      margin-top: 28px;
+      margin-bottom: 12px;
+    }
+
+    p {
+      margin-bottom: 14px;
+    }
+
+    ul {
+      margin-left: 20px;
+      margin-bottom: 16px;
+    }
+
+    li {
+      margin-bottom: 8px;
+    }
+
+    .contact-box {
+      background-color: rgba(249, 250, 251, 0.85);
+      border-left: 4px solid var(--primary-color);
+      padding: 16px 20px;
+      border-radius: 6px;
+      margin-top: 16px;
+    }
+
+    .contact-box ul {
+      list-style: none;
+      margin-left: 0;
+      margin-bottom: 0;
+    }
+
+    .contact-box li {
+      margin-bottom: 6px;
+    }
+
+    footer {
+      margin-top: 36px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-color);
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--muted-color);
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        padding: 24px 20px;
+      }
+      .watermark {
+        width: 240px;
+        height: 240px;
+      }
+      header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+      }
+      .app-logo {
+        width: 100px;
+        height: 100px;
+      }
+      .header-text h1 {
+        font-size: 1.4rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <div class="watermark" aria-hidden="true"></div>
+
+    <div class="content-wrapper">
+      <header>
+        <img src="logo.png" alt="Logo Skom Laptop" class="app-logo">
+        <div class="header-text">
+          <h1>Kebijakan Privasi (Privacy Policy)</h1>
+          <p class="last-updated">Terakhir diperbarui: <strong>1 Januari 2027</strong></p>
+        </div>
+      </header>
+
+      <section>
+        <p>Kebijakan Privasi ini menjelaskan bagaimana <strong><font color="red">Skom</font> <font color="blue">Laptop</font></strong> mengumpulkan, menggunakan, menyimpan, dan melindungi informasi pribadi pengguna ("Member") saat menggunakan aplikasi <strong>Skom Laptop</strong>.</p>
+        <p>Kami berkomitmen untuk menjaga privasi dan keamanan data pribadi Anda sesuai dengan peraturan perundang-undangan yang berlaku di Indonesia serta kebijakan Google Play.</p>
+      </section>
+
+      <section>
+        <h2>1. Data yang Kami Kumpulkan</h2>
+        <p>Untuk menjalankan fitur jual beli laptop bekas, artikel dan layanan tanya jawab dengan Admin, Kami mengumpulkan beberapa kategori data berikut:</p>
+        <ul>
+          <li><strong>Informasi Identitas &amp; Akun:</strong> Nama lengkap, alamat email, nomor telepon/WhatsApp, serta kata sandi (disimpan dalam bentuk terenkripsi) saat Anda mendaftar sebagai Member.</li>
+          <li><strong>Informasi Transaksi &amp; Pengiriman:</strong> Alamat lengkap pengiriman barang, riwayat pesanan, serta gambar bukti transfer pembayaran yang Anda unggah.</li>
+          <li><strong>Data Komunikasi:</strong> Isi pesan, pertanyaan, maupun foto perangkat yang Anda kirimkan melalui fitur konsultasi/tanya jawab privat dengan Admin.</li>
+          <li><strong>Data Teknis Perangkat:</strong> Informasi dasar perangkat seperti versi sistem operasi dan log aktivitas aplikasi untuk keperluan perbaikan kendala teknis (<em>bug</em>) dan keamanan sistem.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>2. Penggunaan Data</h2>
+        <p>Data yang dikumpulkan digunakan secara terbatas untuk tujuan berikut:</p>
+        <ul>
+          <li>Membuat, memverifikasi, dan mengelola akun Member Anda di dalam Aplikasi.</li>
+          <li>Memproses pesanan, memverifikasi pembayaran, serta mengatur pengiriman unit laptop atau suku cadang ke alamat tujuan.</li>
+          <li>Memfasilitasi komunikasi dua arah secara privat antara Member dan Admin terkait konsultasi produk maupun perawatan perangkat.</li>
+          <li>Mengirimkan pemberitahuan penting terkait status pesanan, verifikasi akun (OTP), atau pembaruan layanan.</li>
+          <li>Mencegah aktivitas penipuan dan menjaga keamanan sistem Aplikasi.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>3. Berbagi Data dengan Pihak Ketiga</h2>
+        <p>Kami <strong>tidak menjual, menyewakan, atau memperdagangkan</strong> data pribadi Anda kepada pihak mana pun. Data hanya dapat dibagikan secara terbatas apabila diperlukan untuk:</p>
+        <ul>
+          <li><strong>Jasa Ekspedisi / Pengiriman:</strong> Nama penerima, nomor telepon, dan alamat pengiriman dibagikan kepada kurir atau penyedia jasa logistik guna mengantarkan pesanan Anda.</li>
+          <li><strong>Layanan Infrastruktur Teknis:</strong> Penyedia layanan server, basis data, dan pengiriman email/OTP yang membantu operasional Aplikasi dengan standar perlindungan keamanan data.</li>
+          <li><strong>Kewajiban Hukum:</strong> Apabila diwajibkan oleh hukum atau perintah resmi dari instansi penegak hukum yang berwenang.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>4. Penyimpanan dan Keamanan Data</h2>
+        <p>Kami menerapkan langkah-langkah keamanan teknis dan administratif—termasuk enkripsi koneksi (HTTPS/TLS) dan pengamanan basis data—untuk melindungi informasi Anda dari akses tidak sah, perubahan, atau kebocoran data.</p>
+      </section>
+
+      <section>
+        <h2>5. Hak Pengguna &amp; Penghapusan Akun</h2>
+        <p>Anda memiliki hak untuk mengakses, memperbarui, atau mengajukan permintaan terkait data pribadi Anda:</p>
+        <ul>
+          <li>Anda dapat mengubah data profil secara mandiri melalui menu akun di dalam Aplikasi.</li>
+          <li>Fitur Hapus Akun di dalam Aplikasi menonaktifkan keanggotaan dan login; fitur tersebut tidak menghapus riwayat transaksi. Untuk permintaan penghapusan data, hubungi Admin melalui kontak yang tercantum di halaman ini dan lihat <a href="https://laptop.skom.id/regulasi/delete_account.html" style="color: var(--primary-color);">panduan Hapus Akun</a>.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>6. Privasi Anak di Bawah Umur</h2>
+        <p>Aplikasi ini ditujukan untuk pengguna yang telah cakap hukum dalam melakukan transaksi jual beli (usia 17 tahun ke atas). Kami tidak dengan sengaja mengumpulkan data pribadi dari anak di bawah umur.</p>
+      </section>
+
+      <section>
+        <h2>7. Perubahan Kebijakan Privasi</h2>
+        <p>Kami dapat memperbarui Kebijakan Privasi ini dari waktu ke waktu. Setiap perubahan akan ditampilkan pada halaman ini beserta tanggal pembaruan terbaru.</p>
+      </section>
+
+      <section>
+        <h2>8. Hubungi Kami</h2>
+        <p>Jika Anda memiliki pertanyaan mengenai Ketentuan Layanan ini, transaksi, atau layanan kami, silakan hubungi kami melalui:</p>
+        <div class="contact-box">
+          <ul>
+            <li><strong>Nama Pengelola: </strong>Skom Laptop Cirebon</li>
+            <li><strong>Email: </strong>skomlaptop@gmail.com</li>
+            <li><strong>Nomor Telepon / WhatsApp: </strong>+62818 0236 8155</li>
+            <li><strong>Alamat: </strong>Jalan Yos Sudarso GG. Borsumay No. 30 Cangkol Utara RT/RW 006/004 Lemahwungkuk - Cirebon - 45111</li>
+          </ul>
+        </div>
+      </section>
+
+      <footer>
+        &copy; 2027 <font color="red">Skom</font> <font color="blue">Laptop</font>. Hak cipta dilindungi undang-undang.
+      </footer>
+    </div>
+  </div>
+
+</body>
+</html>

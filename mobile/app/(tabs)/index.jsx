@@ -18,7 +18,6 @@ import { Ionicons } from '@expo/vector-icons';
 import api, { getApiErrorMessage, resolveImageUrl } from '../../src/services/api';
 import { useCart } from '../../src/context/CartContext';
 import { useAuth } from '../../src/context/AuthContext';
-import { DEFAULT_CATEGORIES } from '../../src/utils/format';
 import { ProductCard } from '../../src/components/ProductCard';
 import { EmptyState } from '../../src/components/EmptyState';
 
@@ -28,7 +27,7 @@ export default function CatalogScreen() {
   const { user, isAdmin } = useAuth();
 
   const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
+  const [categories, setCategories] = useState(['Semua']);
   const [selectedCategory, setSelectedCategory] = useState('Semua');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('terbaru');
@@ -53,15 +52,11 @@ export default function CatalogScreen() {
         setProducts(res.data?.data || []);
 
         const serverCats = res.data?.categories || [];
-        let dynamicCats = [];
-        try {
-          const catRes = await api.get('/categories');
-          dynamicCats = catRes.data?.categories || catRes.data?.data?.map((item) => item.nama) || [];
-        } catch {
-          dynamicCats = [];
+        const availableCategories = Array.from(new Set(['Semua', ...serverCats]));
+        setCategories(availableCategories);
+        if (!availableCategories.includes(selectedCategory)) {
+          setSelectedCategory('Semua');
         }
-        const merged = Array.from(new Set(['Semua', ...DEFAULT_CATEGORIES.slice(1), ...dynamicCats, ...serverCats]));
-        setCategories(merged);
       } catch (err) {
         setErrorMsg(getApiErrorMessage(err, 'Gagal memuat katalog produk.'));
       } finally {

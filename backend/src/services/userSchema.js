@@ -9,6 +9,7 @@ async function setupUserSchema() {
       nama_lengkap VARCHAR(150) NOT NULL,
       email VARCHAR(150) NOT NULL UNIQUE,
       password VARCHAR(255) NOT NULL,
+      google_sub VARCHAR(255) NULL UNIQUE,
       no_whatsapp VARCHAR(30) NOT NULL,
       profile_photo_url VARCHAR(255) NULL,
       role ENUM('member', 'admin') NOT NULL DEFAULT 'member',
@@ -24,6 +25,7 @@ async function setupUserSchema() {
   const [columns] = await pool.query('SHOW COLUMNS FROM users');
   const existingColumns = new Set(columns.map((column) => column.Field));
   const migrations = [
+    ['google_sub', 'ALTER TABLE users ADD COLUMN google_sub VARCHAR(255) NULL UNIQUE AFTER password'],
     ['profile_photo_url', 'ALTER TABLE users ADD COLUMN profile_photo_url VARCHAR(255) NULL AFTER no_whatsapp'],
     ['is_active', 'ALTER TABLE users ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1 AFTER role'],
     ['email_verified_at', 'ALTER TABLE users ADD COLUMN email_verified_at DATETIME NULL AFTER is_active'],

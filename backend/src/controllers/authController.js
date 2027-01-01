@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
+const { OAuth2Client } = require('google-auth-library');
 const pool = require('../config/db');
 const { ensureUserSchema } = require('../services/userSchema');
 const {
@@ -11,6 +12,8 @@ const {
   sendVerificationCode,
   getDeliveryFailureMessage,
 } = require('../services/verificationService');
+
+const googleClient = new OAuth2Client();
 
 function signToken(user) {
   return jwt.sign(
@@ -145,7 +148,8 @@ async function login(req, res, next) {
 
     const [rows] = await pool.query(
       `SELECT id, nama_lengkap, email, password, no_whatsapp, role, is_active,
-              profile_photo_url, email_verified_at, whatsapp_verified_at, deleted_at, created_at
+              profile_photo_url, email_verified_at, whatsapp_verified_at, admin_disabled_at,
+              deleted_at, created_at
        FROM users WHERE email = ? LIMIT 1`,
       [email]
     );
@@ -161,8 +165,10 @@ async function login(req, res, next) {
     if (!userRow.is_active) {
       return res.status(403).json({
         success: false,
-        code: 'ACCOUNT_NOT_ACTIVE',
-        message: 'Akun belum aktif. Masukkan kode verifikasi yang dikirim ke email.',
+        code: userRow.email_verified_at ? 'ACCOUNT_DEACTIVATED' : 'ACCOUNT_NOT_ACTIVE',
+        message: userRow.email_verified_at
+          ? 'Akun telah dinonaktifkan dan tidak dapat login.'
+          : 'Akun belum aktif. Masukkan kode verifikasi yang dikirim ke email.',
       });
     }
 
@@ -174,6 +180,239 @@ async function login(req, res, next) {
       user,
     });
   } catch (err) {
+    return next(err);
+  }
+}
+
+async function loginWithGoogle(req, res, next) {
+  let connection;
+  try {
+    await ensureUserSchema();
+    const idToken = String(req.body.id_token || '').trim();
+    if (!idToken) {
+      return res.status(400).json({ success: false, message: 'Token Google wajib diisi.' });
+    }
+
+    const audiences = String(process.env.GOOGLE_CLIENT_IDS || '')
+      .split(',')
+      .map((clientId) => clientId.trim())
+      .filter(Boolean);
+    if (!audiences.length) {
+      return res.status(503).json({
+        success: false,
+        message: 'Login Google belum dikonfigurasi pada server.',
+      });
+    }
+
+    let ticket;
+    try {
+      ticket = await googleClient.verifyIdToken({ idToken, audience: audiences });
+    } catch (error) {
+      if (error.response || ['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND'].includes(error.code)) {
+        return res.status(503).json({
+          success: false,
+          message: 'Layanan verifikasi Google sementara tidak tersedia. Coba lagi nanti.',
+        });
+      }
+      return res.status(401).json({ success: false, message: 'Token Google tidak valid atau kedaluwarsa.' });
+    }
+    const claims = ticket.getPayload();
+    if (!claims?.sub || !claims.email || claims.email_verified !== true) {
+      return res.status(401).json({
+        success: false,
+        message: 'Akun Google harus memiliki email yang sudah terverifikasi.',
+      });
+    }
+
+    const email = String(claims.email).trim().toLowerCase();
+    const googleSub = String(claims.sub);
+    const namaLengkap = String(claims.name || claims.given_name || email.split('@')[0]).trim().slice(0, 150);
+    const googlePhoto = typeof claims.picture === 'string' && /^https:\/\/[^/]+/i.test(claims.picture)
+      ? claims.picture.slice(0, 255)
+      : null;
+    let noWhatsapp = null;
+    if (req.body.no_whatsapp) {
+      try {
+        noWhatsapp = normalizeWhatsapp(req.body.no_whatsapp);
+      } catch (error) {
+        return res.status(400).json({ success: false, message: error.message });
+      }
+    }
+
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const [rows] = await connection.query(
+      `SELECT id, nama_lengkap, email, no_whatsapp, google_sub, role, is_active,
+              profile_photo_url, email_verified_at, whatsapp_verified_at,
+              admin_disabled_at, deleted_at, created_at
+       FROM users
+       WHERE email=? OR google_sub=?
+       LIMIT 2 FOR UPDATE`,
+      [email, googleSub]
+    );
+    if (rows.length > 1) {
+      await connection.rollback();
+      connection.release();
+      connection = null;
+      return res.status(409).json({ success: false, message: 'Akun Google sudah terhubung ke akun lain.' });
+    }
+
+    let userRow = rows[0];
+    if (userRow) {
+      if (String(userRow.email).toLowerCase() !== email || (userRow.google_sub && userRow.google_sub !== googleSub)) {
+        await connection.rollback();
+        connection.release();
+        connection = null;
+        return res.status(409).json({ success: false, message: 'Akun Google sudah terhubung ke akun lain.' });
+      }
+      if (userRow.role !== 'member') {
+        await connection.rollback();
+        connection.release();
+        connection = null;
+        return res.status(403).json({ success: false, message: 'Login Google hanya tersedia untuk akun Member.' });
+      }
+      if (userRow.deleted_at || userRow.admin_disabled_at || (!userRow.is_active && userRow.email_verified_at)) {
+        await connection.rollback();
+        connection.release();
+        connection = null;
+        return res.status(403).json({
+          success: false,
+          code: 'ACCOUNT_DEACTIVATED',
+          message: 'Akun telah dinonaktifkan dan tidak dapat login.',
+        });
+      }
+      if (!userRow.no_whatsapp && !noWhatsapp) {
+        await connection.rollback();
+        connection.release();
+        connection = null;
+        return res.status(400).json({
+          success: false,
+          code: 'PHONE_REQUIRED',
+          message: 'Nomor WhatsApp wajib diisi untuk melengkapi akun Member.',
+        });
+      }
+      await connection.query(
+        `UPDATE users
+         SET google_sub=?, email_verified_at=COALESCE(email_verified_at, NOW()),
+             is_active=1, no_whatsapp=COALESCE(no_whatsapp, ?),
+             profile_photo_url=COALESCE(profile_photo_url, ?)
+         WHERE id=?`,
+        [googleSub, noWhatsapp, googlePhoto, userRow.id]
+      );
+      userRow = {
+        ...userRow,
+        google_sub: googleSub,
+        email_verified_at: userRow.email_verified_at || new Date(),
+        is_active: 1,
+        no_whatsapp: userRow.no_whatsapp || noWhatsapp,
+        profile_photo_url: userRow.profile_photo_url || googlePhoto,
+      };
+    } else {
+      if (!noWhatsapp) {
+        await connection.rollback();
+        connection.release();
+        connection = null;
+        return res.status(400).json({
+          success: false,
+          code: 'PHONE_REQUIRED',
+          message: 'Masukkan nomor WhatsApp untuk membuat akun Member baru.',
+        });
+      }
+      const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+      const [result] = await connection.query(
+        `INSERT INTO users
+          (nama_lengkap, email, password, google_sub, no_whatsapp, profile_photo_url,
+           role, is_active, email_verified_at, whatsapp_verified_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'member', 1, NOW(), NULL)`,
+        [namaLengkap, email, passwordHash, googleSub, noWhatsapp, googlePhoto]
+      );
+      userRow = {
+        id: result.insertId,
+        nama_lengkap: namaLengkap,
+        email,
+        no_whatsapp: noWhatsapp,
+        google_sub: googleSub,
+        profile_photo_url: googlePhoto,
+        role: 'member',
+        is_active: 1,
+        email_verified_at: new Date(),
+        whatsapp_verified_at: null,
+        created_at: new Date(),
+      };
+    }
+
+    await connection.commit();
+    connection.release();
+    connection = null;
+    const user = publicUser(userRow);
+    return res.json({
+      success: true,
+      message: 'Login Google berhasil.',
+      token: signToken(user),
+      user,
+    });
+  } catch (err) {
+    if (connection) {
+      await connection.rollback();
+      connection.release();
+    }
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ success: false, message: 'Email atau akun Google sudah terdaftar.' });
+    }
+    return next(err);
+  }
+}
+
+async function deactivateOwnAccount(req, res, next) {
+  let connection;
+  try {
+    await ensureUserSchema();
+    const currentPassword = String(req.body.current_password || '');
+    if (!currentPassword) {
+      return res.status(400).json({ success: false, message: 'Password saat ini wajib diisi.' });
+    }
+
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const [rows] = await connection.query(
+      `SELECT password, is_active
+       FROM users
+       WHERE id=? AND role='member' AND deleted_at IS NULL
+       LIMIT 1 FOR UPDATE`,
+      [req.user.id]
+    );
+    if (!rows.length) {
+      await connection.rollback();
+      connection.release();
+      connection = null;
+      return res.status(404).json({ success: false, message: 'Akun member tidak ditemukan.' });
+    }
+    if (!(await bcrypt.compare(currentPassword, rows[0].password))) {
+      await connection.rollback();
+      connection.release();
+      connection = null;
+      return res.status(400).json({ success: false, message: 'Password saat ini tidak benar.' });
+    }
+
+    await connection.query(
+      `UPDATE users
+       SET is_active=0, admin_disabled_at=NOW()
+       WHERE id=? AND role='member' AND deleted_at IS NULL`,
+      [req.user.id]
+    );
+    await connection.query('DELETE FROM user_push_tokens WHERE user_id=?', [req.user.id]);
+    await connection.commit();
+    connection.release();
+    connection = null;
+    return res.json({
+      success: true,
+      message: 'Akun dinonaktifkan. Anda tidak dapat login dan riwayat transaksi tetap tersimpan.',
+    });
+  } catch (err) {
+    if (connection) {
+      await connection.rollback();
+      connection.release();
+    }
     return next(err);
   }
 }
@@ -398,9 +637,11 @@ module.exports = {
   ensureUserSchema,
   register,
   login,
+  loginWithGoogle,
   verifyEmailCode,
   resendVerification,
   changePassword,
+  deactivateOwnAccount,
   publicUser,
   saveNewChallenge,
   recordDelivery,

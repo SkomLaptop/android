@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -12,17 +12,108 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
+import * as WebBrowser from 'expo-web-browser';
+import { useIdTokenAuthRequest } from 'expo-auth-session/providers/google';
 import { useAuth } from '../src/context/AuthContext';
 import { getApiErrorMessage } from '../src/services/api';
 
+WebBrowser.maybeCompleteAuthSession();
+
 export default function LoginScreen() {
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [googlePhone, setGooglePhone] = useState('');
+  const [pendingGoogleToken, setPendingGoogleToken] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const googleAuth = Constants.expoConfig?.extra?.googleAuth || {};
+  const googleAndroidClientId =
+    process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || googleAuth.androidClientId;
+  const googleIosClientId =
+    process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || googleAuth.iosClientId;
+  const googleWebClientId =
+    process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || googleAuth.webClientId;
+  const googleClientId =
+    googleAndroidClientId || googleIosClientId || googleWebClientId || 'google-client-id-not-configured';
+  const [, googleAuthResponse, promptGoogleAuth] = useIdTokenAuthRequest(
+    {
+      clientId: googleClientId,
+      androidClientId: googleAndroidClientId,
+      iosClientId: googleIosClientId,
+      webClientId: googleWebClientId,
+      selectAccount: true,
+    },
+    { scheme: 'skomlaptop', native: 'skomlaptop:/oauthredirect' }
+  );
+  const processedGoogleToken = useRef('');
+
+  const completeGoogleLogin = useCallback(async (idToken, phone) => {
+    try {
+      const user = await loginWithGoogle(idToken, phone);
+      setPendingGoogleToken('');
+      Alert.alert(
+        'Login Berhasil',
+        `Selamat datang, ${user.nama_lengkap}!`,
+        [{ text: 'OK', onPress: () => router.replace('/(tabs)') }]
+      );
+    } catch (err) {
+      if (err?.response?.data?.code === 'PHONE_REQUIRED') {
+        setPendingGoogleToken(idToken);
+        return;
+      }
+      Alert.alert('Login Google Gagal', getApiErrorMessage(err));
+    }
+  }, [loginWithGoogle, router]);
+
+  useEffect(() => {
+    if (googleAuthResponse?.type !== 'success') return;
+    const idToken = googleAuthResponse.params?.id_token;
+    if (!idToken || processedGoogleToken.current === idToken) return;
+    processedGoogleToken.current = idToken;
+    setSubmitting(true);
+    completeGoogleLogin(idToken, '').finally(() => setSubmitting(false));
+  }, [googleAuthResponse, completeGoogleLogin]);
+
+  const handleGoogleLogin = async () => {
+    if (pendingGoogleToken) {
+      if (!googlePhone.trim()) {
+        Alert.alert('Nomor WhatsApp Dibutuhkan', 'Masukkan nomor WhatsApp untuk melanjutkan.');
+        return;
+      }
+      setSubmitting(true);
+      try {
+        await completeGoogleLogin(pendingGoogleToken, googlePhone.trim());
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (!googleAndroidClientId && !googleIosClientId && !googleWebClientId) {
+      Alert.alert(
+        'Google Sign-In Belum Tersedia',
+        'Konfigurasikan OAuth Client ID Google di mobile/.env dan GOOGLE_CLIENT_IDS di backend/.env.'
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const result = await promptGoogleAuth();
+      if (result?.type === 'error') {
+        Alert.alert('Login Google Gagal', result.error?.message || 'Google tidak dapat menyelesaikan login.');
+      }
+    } catch (err) {
+      Alert.alert('Login Google Gagal', getApiErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
@@ -109,6 +200,48 @@ export default function LoginScreen() {
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <Text className="text-white font-bold text-base">Masuk</Text>
+            )}
+          </TouchableOpacity>
+
+          {pendingGoogleToken ? (
+            <View className="mt-4">
+              <Text className="text-slate-700 text-xs font-bold mb-1.5">Nomor WhatsApp</Text>
+              <TextInput
+                value={googlePhone}
+                onChangeText={setGooglePhone}
+                keyboardType="phone-pad"
+                placeholder="08xxxxxxxxxx"
+                placeholderTextColor="#94A3B8"
+                className="bg-slate-50 border border-slate-200 rounded-xl px-3 h-12 text-slate-900 text-sm"
+              />
+              <Text className="text-slate-500 text-xs mt-1.5">
+                Nomor disimpan sebagai kontak dan belum diverifikasi melalui WhatsApp.
+              </Text>
+            </View>
+          ) : null}
+
+          <View className="flex-row items-center my-4">
+            <View className="flex-1 h-px bg-slate-200" />
+            <Text className="text-slate-400 text-xs mx-3">atau</Text>
+            <View className="flex-1 h-px bg-slate-200" />
+          </View>
+
+          <TouchableOpacity
+            disabled={submitting}
+            onPress={handleGoogleLogin}
+            className={`rounded-xl border border-slate-300 py-3.5 items-center flex-row justify-center ${
+              submitting ? 'bg-slate-100' : 'bg-white'
+            }`}
+          >
+            {submitting ? (
+              <ActivityIndicator color="#475569" />
+            ) : (
+              <>
+                <Ionicons name="logo-google" size={18} color="#4285F4" />
+                <Text className="text-slate-700 font-bold text-sm ml-2">
+                  {pendingGoogleToken ? 'Lanjutkan dengan WhatsApp' : 'Masuk dengan Google'}
+                </Text>
+              </>
             )}
           </TouchableOpacity>
 

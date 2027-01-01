@@ -5,6 +5,7 @@ const {
   removeUploadedFiles,
 } = require('../config/upload');
 const { ensureCategoriesTable } = require('./categoryController');
+const { sendProductCreatedPush } = require('../services/pushNotificationService');
 
 let productImagesTablePromise = null;
 
@@ -91,6 +92,14 @@ function uniqueUrls(urls) {
     }
   }
   return result;
+}
+
+async function isActiveCategory(category) {
+  const [rows] = await pool.query(
+    'SELECT id FROM categories WHERE nama=? AND aktif=1 LIMIT 1',
+    [category]
+  );
+  return rows.length > 0;
 }
 
 async function attachPhotosToProducts(products) {
@@ -245,6 +254,7 @@ async function createProduct(req, res, next) {
 
   try {
     await ensureProductImagesTable();
+    await ensureCategoriesTable();
 
     const nama_produk = String(req.body.nama_produk || '').trim();
     const kategori = String(req.body.kategori || '').trim();
@@ -257,6 +267,14 @@ async function createProduct(req, res, next) {
       return res.status(400).json({
         success: false,
         message: 'Nama produk, kategori, dan harga valid wajib diisi.',
+      });
+    }
+
+    if (!(await isActiveCategory(kategori))) {
+      removeUploadedFiles(uploadedFiles);
+      return res.status(400).json({
+        success: false,
+        message: 'Kategori tidak tersedia atau sudah tidak aktif.',
       });
     }
 
@@ -301,6 +319,10 @@ async function createProduct(req, res, next) {
 
     await connection.commit();
 
+    sendProductCreatedPush({ id: productId, nama_produk }).catch((err) => {
+      console.error('Gagal mengirim notifikasi produk baru:', err);
+    });
+
     const [rows] = await pool.query(
       `SELECT id, nama_produk, kategori, deskripsi, harga, stok, foto_url, created_at
        FROM products WHERE id = ? LIMIT 1`,
@@ -331,6 +353,7 @@ async function updateProduct(req, res, next) {
 
   try {
     await ensureProductImagesTable();
+    await ensureCategoriesTable();
 
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
@@ -377,6 +400,14 @@ async function updateProduct(req, res, next) {
       return res.status(400).json({
         success: false,
         message: 'Nama produk, kategori, dan harga valid wajib diisi.',
+      });
+    }
+
+    if (!(await isActiveCategory(kategori))) {
+      removeUploadedFiles(uploadedFiles);
+      return res.status(400).json({
+        success: false,
+        message: 'Kategori tidak tersedia atau sudah tidak aktif.',
       });
     }
 

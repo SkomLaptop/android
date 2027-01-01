@@ -122,7 +122,8 @@ api.interceptors.response.use(
   async (error) => {
     const status = error?.response?.status;
     const url = error?.config?.url || '';
-    const isAuthAttempt = url.includes('/auth/login') || url.includes('/auth/register');
+    const isAuthAttempt =
+      url.includes('/auth/login') || url.includes('/auth/register') || url.includes('/auth/google');
 
     if (status === 401 && !isAuthAttempt) {
       await AsyncStorage.removeItem(TOKEN_STORAGE_KEY);

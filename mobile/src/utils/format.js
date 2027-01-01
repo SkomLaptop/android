@@ -101,34 +101,3 @@ export const KONSULTASI_STATUS_META = {
     icon: 'checkmark-done-circle-outline',
   },
 };
-
-export const DEFAULT_CATEGORIES = [
-  'Semua',
-  'Gaming',
-  'Ultrabook',
-  'Office',
-  'Workstation',
-  'Aksesoris',
-  'Sparepart',
-];
-
-export const REKENING_FALLBACK = [
-  {
-    bank: 'BCA',
-    nomor_rekening: '1234567890',
-    atas_nama: 'PT SkomLaptop Nusantara',
-    kode_bank: '014',
-  },
-  {
-    bank: 'Mandiri',
-    nomor_rekening: '1400098765432',
-    atas_nama: 'PT SkomLaptop Nusantara',
-    kode_bank: '008',
-  },
-  {
-    bank: 'BRI',
-    nomor_rekening: '009901234567501',
-    atas_nama: 'PT SkomLaptop Nusantara',
-    kode_bank: '002',
-  },
-];

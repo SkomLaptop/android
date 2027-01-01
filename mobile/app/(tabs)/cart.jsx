@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import api, { resolveProductImages, getApiErrorMessage } from '../../src/services/api';
 import { useCart } from '../../src/context/CartContext';
 import { useAuth } from '../../src/context/AuthContext';
-import { formatRupiah, REKENING_FALLBACK } from '../../src/utils/format';
+import { formatRupiah } from '../../src/utils/format';
 import { EmptyState } from '../../src/components/EmptyState';
 
 export default function CartScreen() {
@@ -222,7 +222,7 @@ export default function CartScreen() {
                 </Text>
               </View>
               <Text className="text-blue-800 text-xs leading-5">
-                Tersedia rekening {REKENING_FALLBACK.map((r) => r.bank).join(', ')}. Setelah menekan tombol checkout, Anda akan diarahkan ke instruksi rekening tujuan & unggah bukti transfer.
+                Rekening tujuan yang aktif akan ditampilkan setelah pesanan dibuat. Setelah checkout, unggah bukti transfer untuk verifikasi admin.
               </Text>
             </View>
 

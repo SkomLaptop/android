@@ -31,6 +31,9 @@ export default function ProfileScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
   const [savingProfilePhoto, setSavingProfilePhoto] = useState(false);
+  const [showDeactivationForm, setShowDeactivationForm] = useState(false);
+  const [deactivationPassword, setDeactivationPassword] = useState('');
+  const [deactivatingAccount, setDeactivatingAccount] = useState(false);
 
   const handleChangeProfilePhoto = async () => {
     const photo = await pickImageFromGallery({ aspect: [1, 1], allowsEditing: true });
@@ -90,10 +93,44 @@ export default function ProfileScreen() {
         text: 'Keluar',
         style: 'destructive',
         onPress: async () => {
-          await logout();
+          await logout({ skipPushTokenCleanup: true });
         },
       },
     ]);
+  };
+
+  const handleDeactivateAccount = () => {
+    if (!deactivationPassword) {
+      Alert.alert('Password Diperlukan', 'Masukkan password akun untuk melanjutkan.');
+      return;
+    }
+    Alert.alert(
+      'Konfirmasi Terakhir',
+      'Akun akan dinonaktifkan dan tidak dapat digunakan untuk login. Profil serta riwayat transaksi tetap tersimpan. Lanjutkan?',
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Nonaktifkan Akun',
+          style: 'destructive',
+          onPress: async () => {
+            setDeactivatingAccount(true);
+            try {
+              const res = await api.delete('/auth/account', {
+                data: { current_password: deactivationPassword },
+              });
+              setDeactivationPassword('');
+              setShowDeactivationForm(false);
+              await logout();
+              Alert.alert('Akun Dinonaktifkan', res.data.message);
+            } catch (err) {
+              Alert.alert('Gagal Menonaktifkan Akun', getApiErrorMessage(err));
+            } finally {
+              setDeactivatingAccount(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
   return (
@@ -341,8 +378,79 @@ export default function ProfileScreen() {
                 </TouchableOpacity>
               </View>
             ) : null}
+
+            {!isAdmin ? (
+              <View className="mb-4 rounded-2xl border border-rose-200 bg-white p-4">
+                <Text className="text-sm font-extrabold text-rose-800">Hapus Akun</Text>
+                <Text className="mt-1 text-xs leading-5 text-slate-600">
+                  Akun member akan dinonaktifkan dan tidak dapat digunakan untuk login. Riwayat transaksi tetap tersimpan.
+                </Text>
+                {showDeactivationForm ? (
+                  <>
+                    <Text className="mb-1.5 mt-3 text-xs font-bold text-slate-700">
+                      Password saat ini
+                    </Text>
+                    <TextInput
+                      value={deactivationPassword}
+                      onChangeText={setDeactivationPassword}
+                      secureTextEntry
+                      autoCapitalize="none"
+                      editable={!deactivatingAccount}
+                      placeholder="Masukkan password akun"
+                      className="h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900"
+                    />
+                    <View className="mt-3 flex-row gap-2">
+                      <TouchableOpacity
+                        disabled={deactivatingAccount}
+                        onPress={() => {
+                          setShowDeactivationForm(false);
+                          setDeactivationPassword('');
+                        }}
+                        className="flex-1 items-center rounded-xl border border-slate-300 py-3"
+                      >
+                        <Text className="text-sm font-bold text-slate-700">Batal</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        disabled={deactivatingAccount}
+                        onPress={handleDeactivateAccount}
+                        className={`flex-1 items-center rounded-xl py-3 ${deactivatingAccount ? 'bg-rose-300' : 'bg-rose-600'}`}
+                      >
+                        <Text className="text-sm font-bold text-white">
+                          {deactivatingAccount ? 'Memproses...' : 'Lanjutkan'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </>
+                ) : (
+                  <TouchableOpacity
+                    onPress={() => Alert.alert(
+                      'Nonaktifkan Akun?',
+                      'Anda akan keluar dari akun dan tidak dapat login lagi sampai admin mengaktifkannya. Riwayat transaksi tetap tersimpan.',
+                      [
+                        { text: 'Batal', style: 'cancel' },
+                        { text: 'Lanjutkan', style: 'destructive', onPress: () => setShowDeactivationForm(true) },
+                      ]
+                    )}
+                    className="mt-3 items-center rounded-xl border border-rose-200 bg-rose-50 py-3"
+                  >
+                    <Text className="text-sm font-bold text-rose-700">Hapus Akun</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            ) : null}
           </>
         )}
+
+        <TouchableOpacity
+          onPress={() => router.push('/regulasi')}
+          className="mb-4 flex-row items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3.5"
+        >
+          <View className="flex-row items-center">
+            <Ionicons name="document-text-outline" size={20} color="#334155" />
+            <Text className="ml-3 text-sm font-semibold text-slate-800">Regulasi & Kebijakan</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+        </TouchableOpacity>
 
         {/* Logout */}
         {isAuthenticated && (

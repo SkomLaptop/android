@@ -15,7 +15,6 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import api, { getApiErrorMessage } from '../../src/services/api';
 import { useAuth } from '../../src/context/AuthContext';
-import { DEFAULT_CATEGORIES } from '../../src/utils/format';
 import {
   pickMultipleImagesFromGallery,
   buildImageFormPart,
@@ -28,10 +27,10 @@ export default function AddProductScreen() {
   const { isAdmin } = useAuth();
 
   const [namaProduk, setNamaProduk] = useState('');
-  const [productCategories, setProductCategories] = useState(
-    DEFAULT_CATEGORIES.filter((c) => c !== 'Semua')
-  );
-  const [kategori, setKategori] = useState('Gaming');
+  const [productCategories, setProductCategories] = useState([]);
+  const [kategori, setKategori] = useState('');
+  const [categoryLoading, setCategoryLoading] = useState(true);
+  const [categoryError, setCategoryError] = useState('');
   const [harga, setHarga] = useState('');
   const [stok, setStok] = useState('5');
   const [deskripsi, setDeskripsi] = useState('');
@@ -39,17 +38,35 @@ export default function AddProductScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    api.get('/categories')
-      .then((res) => {
-        const names = res.data?.categories ||
+    let active = true;
+    async function loadCategories() {
+      try {
+        const res = await api.get('/categories');
+        const names =
+          res.data?.categories ||
           res.data?.data?.map((item) => item.nama) ||
           [];
-        if (names.length) {
-          setProductCategories(names);
-          setKategori((current) => names.includes(current) ? current : names[0]);
-        }
-      })
-      .catch(() => {});
+        if (!active) return;
+        setProductCategories(names);
+        setKategori(names[0] || '');
+        setCategoryError(
+          names.length
+            ? ''
+            : 'Belum ada kategori aktif. Tambahkan kategori melalui Manajemen Kategori.'
+        );
+      } catch (error) {
+        if (!active) return;
+        setProductCategories([]);
+        setKategori('');
+        setCategoryError(getApiErrorMessage(error, 'Gagal memuat kategori.'));
+      } finally {
+        if (active) setCategoryLoading(false);
+      }
+    }
+    loadCategories();
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (!isAdmin) {
@@ -116,6 +133,13 @@ export default function AddProductScreen() {
 
     if (!namaProduk.trim() || !numericHarga) {
       Alert.alert('Form Belum Lengkap', 'Nama produk dan harga wajib diisi.');
+      return;
+    }
+    if (!productCategories.includes(kategori)) {
+      Alert.alert(
+        'Kategori Tidak Tersedia',
+        categoryError || 'Pilih kategori yang tersedia di Manajemen Kategori.'
+      );
       return;
     }
 
@@ -290,28 +314,34 @@ export default function AddProductScreen() {
 
           <Text className="text-slate-700 text-xs font-bold mb-1.5">Kategori *</Text>
           <View className="flex-row flex-wrap gap-2 mb-3.5">
-            {productCategories.map((cat) => {
-              const active = kategori === cat;
-              return (
-                <TouchableOpacity
-                  key={cat}
-                  onPress={() => setKategori(cat)}
-                  className={`px-3.5 py-1.5 rounded-full border ${
-                    active
-                      ? 'bg-slate-900 border-slate-900'
-                      : 'bg-slate-50 border-slate-200'
-                  }`}
-                >
-                  <Text
-                    className={`text-xs font-semibold ${
-                      active ? 'text-white' : 'text-slate-700'
+            {categoryLoading ? (
+              <ActivityIndicator size="small" color="#2563EB" />
+            ) : productCategories.length ? (
+              productCategories.map((cat) => {
+                const active = kategori === cat;
+                return (
+                  <TouchableOpacity
+                    key={cat}
+                    onPress={() => setKategori(cat)}
+                    className={`px-3.5 py-1.5 rounded-full border ${
+                      active
+                        ? 'bg-slate-900 border-slate-900'
+                        : 'bg-slate-50 border-slate-200'
                     }`}
                   >
-                    {cat}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+                    <Text
+                      className={`text-xs font-semibold ${
+                        active ? 'text-white' : 'text-slate-700'
+                      }`}
+                    >
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })
+            ) : (
+              <Text className="text-rose-600 text-xs">{categoryError}</Text>
+            )}
           </View>
 
           <View className="flex-row gap-3 mb-3.5">
@@ -354,10 +384,17 @@ export default function AddProductScreen() {
           />
 
           <TouchableOpacity
-            disabled={submitting}
+            disabled={
+              submitting ||
+              categoryLoading ||
+              productCategories.length === 0 ||
+              !productCategories.includes(kategori)
+            }
             onPress={handleSubmit}
             className={`rounded-xl py-3.5 items-center ${
-              submitting ? 'bg-blue-400' : 'bg-blue-600'
+              submitting || categoryLoading || productCategories.length === 0
+                ? 'bg-blue-400'
+                : 'bg-blue-600'
             }`}
           >
             {submitting ? (

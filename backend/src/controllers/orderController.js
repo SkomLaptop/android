@@ -1,6 +1,7 @@
 const pool = require('../config/db');
-const { REKENING_TUJUAN, ORDER_STATUSES } = require('../config/constants');
+const { ORDER_STATUSES } = require('../config/constants');
 const { getPublicUploadPath } = require('../config/upload');
+const { getActiveBankAccounts } = require('./bankAccountController');
 
 async function attachItemsToOrders(orders) {
   if (!orders.length) return [];
@@ -26,7 +27,6 @@ async function attachItemsToOrders(orders) {
   return orders.map((order) => ({
     ...order,
     items: itemsByOrder.get(order.id) || [],
-    rekening_tujuan: REKENING_TUJUAN,
   }));
 }
 
@@ -63,6 +63,14 @@ async function createOrder(req, res, next) {
         });
       }
       mergedMap.set(productId, (mergedMap.get(productId) || 0) + jumlah);
+    }
+
+    const rekeningTujuan = await getActiveBankAccounts();
+    if (!rekeningTujuan.length) {
+      return res.status(503).json({
+        success: false,
+        message: 'Rekening tujuan belum tersedia. Silakan hubungi admin sebelum checkout.',
+      });
     }
 
     await connection.beginTransaction();
@@ -142,7 +150,7 @@ async function createOrder(req, res, next) {
       success: true,
       message: 'Pesanan berhasil dibuat. Silakan lakukan transfer dan unggah bukti pembayaran.',
       data: enriched,
-      rekening_tujuan: REKENING_TUJUAN,
+      rekening_tujuan: rekeningTujuan,
     });
   } catch (err) {
     await connection.rollback();
@@ -188,12 +196,13 @@ async function getOrders(req, res, next) {
     );
 
     const data = await attachItemsToOrders(orders);
+    const rekeningTujuan = await getActiveBankAccounts();
 
     return res.json({
       success: true,
       data,
       total: data.length,
-      rekening_tujuan: REKENING_TUJUAN,
+      rekening_tujuan: rekeningTujuan,
     });
   } catch (err) {
     return next(err);
@@ -275,11 +284,12 @@ async function getOrderById(req, res, next) {
     }
 
     const [enriched] = await attachItemsToOrders([order]);
+    const rekeningTujuan = await getActiveBankAccounts();
 
     return res.json({
       success: true,
       data: enriched,
-      rekening_tujuan: REKENING_TUJUAN,
+      rekening_tujuan: rekeningTujuan,
     });
   } catch (err) {
     return next(err);

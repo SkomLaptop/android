@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS users (
   nama_lengkap VARCHAR(150) NOT NULL,
   email VARCHAR(150) NOT NULL UNIQUE,
   password VARCHAR(255) NOT NULL,
+  google_sub VARCHAR(255) NULL UNIQUE,
   no_whatsapp VARCHAR(30) NOT NULL,
   profile_photo_url VARCHAR(255) NULL,
   role ENUM('member', 'admin') NOT NULL DEFAULT 'member',
@@ -35,6 +36,29 @@ CREATE TABLE IF NOT EXISTS users (
   deleted_at DATETIME NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS bank_accounts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  bank VARCHAR(100) NOT NULL,
+  nomor_rekening VARCHAR(100) NOT NULL,
+  atas_nama VARCHAR(150) NOT NULL,
+  kode_bank VARCHAR(20) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_bank_accounts_bank (bank)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO bank_accounts (bank, nomor_rekening, atas_nama, kode_bank)
+SELECT 'BCA', '1234567890', 'PT SkomLaptop Nusantara', '014'
+WHERE NOT EXISTS (SELECT 1 FROM bank_accounts WHERE bank='BCA');
+
+INSERT INTO bank_accounts (bank, nomor_rekening, atas_nama, kode_bank)
+SELECT 'Mandiri', '1400098765432', 'PT SkomLaptop Nusantara', '008'
+WHERE NOT EXISTS (SELECT 1 FROM bank_accounts WHERE bank='Mandiri');
+
+INSERT INTO bank_accounts (bank, nomor_rekening, atas_nama, kode_bank)
+SELECT 'BRI', '009901234567501', 'PT SkomLaptop Nusantara', '002'
+WHERE NOT EXISTS (SELECT 1 FROM bank_accounts WHERE bank='BRI');
 
 CREATE TABLE IF NOT EXISTS store_profile (
   id TINYINT UNSIGNED PRIMARY KEY,
@@ -98,6 +122,19 @@ CREATE TABLE IF NOT EXISTS member_verifications (
     ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS user_push_tokens (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  expo_push_token VARCHAR(255) NOT NULL UNIQUE,
+  platform ENUM('android') NOT NULL DEFAULT 'android',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_user_push_tokens_user (user_id),
+  CONSTRAINT fk_user_push_tokens_user
+    FOREIGN KEY (user_id) REFERENCES users(id)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 7. Tabel articles (Artikel Informasi untuk Member)
 CREATE TABLE IF NOT EXISTS articles (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -110,6 +147,17 @@ CREATE TABLE IF NOT EXISTS articles (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_articles_status (status),
   INDEX idx_articles_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS regulations (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  jenis ENUM('ketentuan_layanan', 'hapus_akun', 'kebijakan_privasi') NOT NULL,
+  nama VARCHAR(255) NOT NULL,
+  tanggal_diperbarui DATE NOT NULL,
+  isi TEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_regulations_jenis (jenis)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 7b. Tabel article_images (Galeri Multi-Foto per Artikel)

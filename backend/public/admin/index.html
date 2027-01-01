@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SkomLaptop — Portal Admin Web</title>
-  <link rel="stylesheet" href="./styles.css?v=article-editor-20261230" />
+  <link rel="stylesheet" href="./styles.css?v=admin-masters-20270101" />
 </head>
 <body>
   <!-- LOGIN VIEW -->
@@ -123,6 +123,16 @@
         <button type="button" class="nav-item" data-tab="artikel">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"></path></svg>
           <span>Artikel</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="rekening">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><path d="M2 10h20M6 15h3"></path></svg>
+          <span>Rekening Bank</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="regulasi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 3h12l4 4v14H4z"></path><path d="M16 3v5h5M8 13h8M8 17h8"></path></svg>
+          <span>Regulasi</span>
         </button>
 
         <button type="button" class="nav-item" data-tab="promo">
@@ -333,6 +343,34 @@
           </div>
         </section>
 
+        <section id="tab-rekening" class="tab-panel hidden">
+          <div class="card">
+            <div class="toolbar">
+              <div class="toolbar-left">
+                <span class="muted-text">Rekening aktif yang ditampilkan sebagai tujuan transfer checkout.</span>
+              </div>
+              <div class="toolbar-right">
+                <button type="button" id="bank-account-add-btn" class="btn btn-primary btn-sm">+ Tambah Rekening</button>
+              </div>
+            </div>
+            <div id="bank-accounts-table-wrap" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <section id="tab-regulasi" class="tab-panel hidden">
+          <div class="card">
+            <div class="toolbar">
+              <div class="toolbar-left">
+                <span class="muted-text">Kelola satu dokumen untuk setiap jenis regulasi yang dibaca di aplikasi mobile.</span>
+              </div>
+              <div class="toolbar-right">
+                <button type="button" id="regulation-add-btn" class="btn btn-primary btn-sm">+ Tambah Regulasi</button>
+              </div>
+            </div>
+            <div id="regulations-table-wrap" class="table-wrap"></div>
+          </div>
+        </section>
+
         <!-- TAB: PROMO -->
         <section id="tab-promo" class="tab-panel hidden">
           <div class="card">
@@ -514,14 +552,12 @@
 
           <div class="field">
             <label for="prod-kategori">Kategori *</label>
-            <input
+            <select
               id="prod-kategori"
-              type="text"
-              list="kategori-presets"
-              placeholder="Pilih atau ketik kategori baru"
               required
-            />
-            <datalist id="kategori-presets"></datalist>
+            >
+              <option value="">Pilih kategori</option>
+            </select>
           </div>
 
           <div class="field">
@@ -648,6 +684,96 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-close-modal="article-modal">Batal</button>
           <button type="submit" id="article-save-btn" class="btn btn-primary">Simpan Artikel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="bank-account-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 id="bank-account-modal-title">Tambah Rekening</h3>
+        <button type="button" class="icon-btn" data-close-modal="bank-account-modal" aria-label="Tutup">✕</button>
+      </div>
+      <form id="bank-account-form" class="modal-body" novalidate>
+        <div id="bank-account-form-error" class="alert alert-error hidden"></div>
+        <div class="field">
+          <label for="bank-account-bank">Nama Bank *</label>
+          <input id="bank-account-bank" type="text" maxlength="100" required />
+        </div>
+        <div class="field">
+          <label for="bank-account-number">Nomor Rekening *</label>
+          <input id="bank-account-number" type="text" inputmode="numeric" maxlength="100" required />
+        </div>
+        <div class="field">
+          <label for="bank-account-holder">Atas Nama *</label>
+          <input id="bank-account-holder" type="text" maxlength="150" required />
+        </div>
+        <div class="field">
+          <label for="bank-account-code">Kode Bank</label>
+          <input id="bank-account-code" type="text" maxlength="20" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="bank-account-modal">Batal</button>
+          <button type="submit" id="bank-account-save-btn" class="btn btn-primary">Simpan Rekening</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="regulation-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="regulation-modal-title">Tambah Regulasi</h3>
+        <button type="button" class="icon-btn" data-close-modal="regulation-modal" aria-label="Tutup">✕</button>
+      </div>
+      <form id="regulation-form" class="modal-body" novalidate>
+        <div id="regulation-form-error" class="alert alert-error hidden"></div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="regulation-type">Jenis Regulasi *</label>
+            <select id="regulation-type" required>
+              <option value="ketentuan_layanan">Ketentuan Layanan</option>
+              <option value="hapus_akun">Hapus Akun</option>
+              <option value="kebijakan_privasi">Kebijakan Privasi</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="regulation-name">Nama Regulasi *</label>
+            <input id="regulation-name" type="text" maxlength="255" required />
+          </div>
+          <div class="field span-2">
+            <label for="regulation-updated">Tanggal Diperbarui *</label>
+            <input id="regulation-updated" type="date" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="regulation-content">Deskripsi / Isi Regulasi *</label>
+          <div class="article-editor">
+            <div class="article-editor-toolbar" role="toolbar" aria-label="Pemformatan isi regulasi">
+              <button type="button" class="article-editor-tool" data-regulation-command="bold" title="Tebal"><strong>B</strong></button>
+              <button type="button" class="article-editor-tool" data-regulation-command="italic" title="Miring"><em>I</em></button>
+              <button type="button" class="article-editor-tool" data-regulation-command="underline" title="Garis bawah"><u>U</u></button>
+              <button type="button" class="article-editor-tool" data-regulation-command="formatBlock" data-regulation-value="h2" title="Judul bagian">H2</button>
+              <button type="button" class="article-editor-tool" data-regulation-command="formatBlock" data-regulation-value="h3" title="Subjudul">H3</button>
+              <button type="button" class="article-editor-tool" data-regulation-command="insertUnorderedList" title="Daftar poin">Daftar</button>
+              <button type="button" class="article-editor-tool" data-regulation-command="insertOrderedList" title="Daftar bernomor">1. Daftar</button>
+              <button type="button" class="article-editor-tool" data-regulation-command="formatBlock" data-regulation-value="blockquote" title="Kutipan">Kutipan</button>
+            </div>
+            <div
+              id="regulation-content"
+              class="article-editor-content"
+              contenteditable="true"
+              role="textbox"
+              aria-multiline="true"
+              aria-required="true"
+              data-placeholder="Tulis isi regulasi di sini..."
+            ></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="regulation-modal">Batal</button>
+          <button type="submit" id="regulation-save-btn" class="btn btn-primary">Simpan Regulasi</button>
         </div>
       </form>
     </div>
@@ -938,6 +1064,6 @@
   <!-- TOAST CONTAINER -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="./app.js?v=article-editor-20261230"></script>
+  <script src="./app.js?v=admin-masters-20270101"></script>
 </body>
 </html>

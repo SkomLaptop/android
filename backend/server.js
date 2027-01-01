@@ -5,7 +5,6 @@ const cors = require('cors');
 
 const pool = require('./src/config/db');
 const { UPLOAD_ROOT, ensureDir, getPublicUploadPath } = require('./src/config/upload');
-const { REKENING_TUJUAN } = require('./src/config/constants');
 const { notFoundHandler, errorHandler } = require('./src/middleware/errorHandler');
 const { verifyToken } = require('./src/middleware/auth');
 const { ensureProductImagesTable } = require('./src/controllers/productController');
@@ -17,6 +16,7 @@ const {
   ensureServiceHistoryTable,
   getServiceHistoryPdf,
 } = require('./src/controllers/serviceHistoryController');
+const { ensurePushTokenTable } = require('./src/services/pushNotificationService');
 
 const authRoutes = require('./src/routes/authRoutes');
 const productRoutes = require('./src/routes/productRoutes');
@@ -29,6 +29,14 @@ const categoryRoutes = require('./src/routes/categoryRoutes');
 const userRoutes = require('./src/routes/userRoutes');
 const storeProfileRoutes = require('./src/routes/storeProfileRoutes');
 const serviceHistoryRoutes = require('./src/routes/serviceHistoryRoutes');
+const notificationRoutes = require('./src/routes/notificationRoutes');
+const bankAccountRoutes = require('./src/routes/bankAccountRoutes');
+const regulationRoutes = require('./src/routes/regulationRoutes');
+const {
+  ensureBankAccountTable,
+  getActiveBankAccounts,
+} = require('./src/controllers/bankAccountController');
+const { ensureRegulationTable } = require('./src/controllers/regulationController');
 
 const app = express();
 
@@ -146,6 +154,8 @@ app.get('/', (_req, res) => {
     endpoints: {
       adminPortal: '/admin',
       auth: '/api/auth',
+      bankAccounts: '/api/bank-accounts',
+      regulations: '/api/regulations',
       products: '/api/products',
       orders: '/api/orders',
       adminOrders: '/api/admin/orders',
@@ -161,11 +171,12 @@ app.get('/', (_req, res) => {
 app.get('/api/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
+    const rekeningTujuan = await getActiveBankAccounts();
     return res.json({
       success: true,
       status: 'ok',
       database: 'connected',
-      rekening_tujuan: REKENING_TUJUAN,
+      rekening_tujuan: rekeningTujuan,
     });
   } catch (err) {
     return res.status(500).json({
@@ -189,6 +200,9 @@ app.use('/api/categories', categoryRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/store-profile', storeProfileRoutes);
 app.use('/api/service-history', serviceHistoryRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/bank-accounts', bankAccountRoutes);
+app.use('/api/regulations', regulationRoutes);
 
 // 404 & Error handler
 app.use(notFoundHandler);
@@ -206,6 +220,9 @@ async function startServer() {
       ensureUserSchema(),
       ensureStoreProfileTables(),
       ensureServiceHistoryTable(),
+      ensurePushTokenTable(),
+      ensureBankAccountTable(),
+      ensureRegulationTable(),
     ]);
   } catch (err) {
     console.error('Gagal menyiapkan database saat startup:', err);
@@ -221,6 +238,7 @@ async function startServer() {
     console.log('🖼️  Tabel product_images siap digunakan.');
     console.log('🏷️  Tabel promos siap digunakan tanpa kolom product_id.');
     console.log('👤 Status akun dan verifikasi member siap digunakan.');
+    console.log('🔔 Tabel token push notifikasi siap digunakan.');
   });
 }
 
